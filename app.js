@@ -111,10 +111,9 @@ let admin = false,
 let lostUser = null,
   lostRole = null,
   lostRoom = "",
-  lostPeer = null,
-  lostConn = null,
+  lostNet = null,
   lostHost = false,
-  lostConns = new Map(),
+  lostConns = new Map(), // uid -> { uid, name, cid }
   lostRollHist = [],
   lostPlayersData = {},
   lostBcastTimer = null,
@@ -125,11 +124,7 @@ let lostUser = null,
   lostApplyingCloud = false,
   lostVitalsReady = false,
   lostSource = "default",
-  lostStorageWarned = false,
-  /* connection-reliability state (heartbeat, screen wake lock, join attempt token) */
-  lostHeartbeat = null,
-  lostWakeLock = null,
-  lostJoinSeq = 0;
+  lostStorageWarned = false;
 try {
   lostPlayersData = JSON.parse(localStorage.lost_p2p_players || "{}") || {};
 } catch (e) {}
@@ -2818,20 +2813,434 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-auth-action]");
   if (b) lostAuthAction(b.dataset.authAction);
 });
-/* ---- P2P layer (PeerJS): the author's browser is the host; players connect directly to it. ---- */
-const lostUserName = (u) => u?.displayName || "Player";
-const lostRoomId = (code) => "lostrpg-" + String(code).toLowerCase();
-const lostSend = (c, m) => {
-  try {
-    if (c && c.open) c.send(m);
-  } catch (e) {
-    console.warn("send failed", e);
+
+/* ======================================================================== */
+/*  LostNet (inlined from net.js) — resilient PeerJS transport for L.O.S.T. */
+/*  Load order: peerjs  ->  optional LOST_NET_CONFIG  ->  this file (app.js) */
+/* ======================================================================== */
+/* LostNet — resilient PeerJS transport for L.O.S.T. (inlined)
+ *
+ * What it adds over a bare `new Peer()`:
+ *   - STUN + TURN (UDP/TCP/TLS-443) with optional short-lived credential fetch
+ *   - Attempt escalation: normal ICE first, then relay-only (fixes VPN / symmetric NAT cases)
+ *   - Connect timeouts, exponential backoff, automatic reconnect for players
+ *   - Host survives signaling-server drops without killing live player connections
+ *   - Heartbeat so dead links are detected in seconds, not minutes
+ *   - Message chunking + backpressure (big sessions / images don't break the data channel)
+ *   - Players are identified by a persistent clientId, so a reconnect re-binds to the same player
+ *   - Reconnect on tab wake / network back online
+ *   - Connection path report ("direct" or "relay", RTT) for debugging
+ */
+(function (global) {
+  "use strict";
+
+  var CFG = Object.assign({
+    prefix: "lost-vtt-",
+    // Signaling servers. null = default PeerJS cloud. Add your own as
+    // { host: "peer.example.com", port: 443, path: "/", secure: true }.
+    // Host uses the first one that works; players cycle through all of them.
+    signaling: [null],
+    stun: [
+      "stun:stun.l.google.com:19302",
+      "stun:stun1.l.google.com:19302",
+      "stun:stun.cloudflare.com:3478"
+    ],
+    // Static TURN entries: [{ urls: ["turn:x:80","turn:x:3478?transport=tcp","turns:x:443?transport=tcp"], username:"", credential:"" }]
+    turn: [],
+    // Optional URL returning { iceServers: [...] } or an array (short-lived creds from your own Worker)
+    turnCredentialsUrl: null,
+    connectTimeoutMs: 12000,
+    firstJoinGiveUpMs: 60000,
+    heartbeatMs: 4000,
+    deadAfterMs: 14000,
+    chunkSize: 14000,
+    debug: false
+  }, global.LOST_NET_CONFIG || {});
+
+  var FATAL = { "browser-incompatible": 1, "invalid-id": 1, "invalid-key": 1, "ssl-unavailable": 1 };
+
+  function log() { if (CFG.debug) console.log.apply(console, ["[net]"].concat([].slice.call(arguments))); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function backoff(n) { return Math.min(8000, 400 * Math.pow(1.7, n)) * (0.7 + Math.random() * 0.6); }
+
+  function peerId(room) {
+    var r = String(room || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    return CFG.prefix + (r || "room");
   }
-};
-const lostBroadcast = (m, except) =>
-  lostConns.forEach((p) => {
-    if (p.conn !== except) lostSend(p.conn, m);
-  });
+
+  function getClientId() {
+    try {
+      var k = "lost_client_id", v = sessionStorage.getItem(k);
+      if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem(k, v); }
+      return v;
+    } catch (e) { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  }
+
+  /* ---------- ICE servers ---------- */
+  var iceCache = null, iceAt = 0;
+  async function loadIce() {
+    if (iceCache && Date.now() - iceAt < 10 * 60 * 1000) return iceCache;
+    var servers = [];
+    if (CFG.stun.length) servers.push({ urls: CFG.stun });
+    servers = servers.concat(CFG.turn);
+    if (CFG.turnCredentialsUrl) {
+      try {
+        var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 4000);
+        var r = await fetch(CFG.turnCredentialsUrl, { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(to);
+        if (r.ok) {
+          var j = await r.json(), ice = j.iceServers || j;
+          if (!Array.isArray(ice)) ice = [ice];
+          servers = servers.concat(ice);
+        }
+      } catch (e) { log("TURN credential fetch failed", e); }
+    }
+    iceCache = servers; iceAt = Date.now();
+    return servers;
+  }
+  function hasTurn(servers) {
+    return servers.some(function (s) { return [].concat(s.urls).some(function (u) { return /^turns?:/i.test(u); }); });
+  }
+
+  function makePeer(id, sig, ice, policy) {
+    var opts = {
+      debug: CFG.debug ? 2 : 1,
+      config: { iceServers: ice, iceCandidatePoolSize: 4, iceTransportPolicy: policy || "all" }
+    };
+    if (sig) Object.assign(opts, sig);
+    return new Peer(id || undefined, opts);
+  }
+
+  async function pathInfo(conn) {
+    try {
+      var pc = conn.peerConnection; if (!pc) return null;
+      var stats = await pc.getStats(), pair = null;
+      stats.forEach(function (r) { if (r.type === "transport" && r.selectedCandidatePairId) pair = stats.get(r.selectedCandidatePairId); });
+      if (!pair) stats.forEach(function (r) { if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") pair = r; });
+      if (!pair) return null;
+      var l = stats.get(pair.localCandidateId), rm = stats.get(pair.remoteCandidateId);
+      var relay = (l && l.candidateType === "relay") || (rm && rm.candidateType === "relay");
+      return { path: relay ? "relay" : "direct", rttMs: pair.currentRoundTripTime ? Math.round(pair.currentRoundTripTime * 1000) : null };
+    } catch (e) { return null; }
+  }
+
+  /* ---------- Link: one data connection with heartbeat, chunking, backpressure ---------- */
+  function Link(conn, h) {
+    var self = this;
+    this.conn = conn; this.h = h; this.alive = true; this.lastSeen = Date.now(); this.rtt = null;
+    this.rx = new Map(); this.q = []; this.pumping = false; this.seq = 0;
+    conn.on("data", function (d) { self._data(d); });
+    conn.on("close", function () { self._end("close"); });
+    conn.on("error", function () { self._end("error"); });
+    this.hb = setInterval(function () { self._tick(); }, CFG.heartbeatMs);
+  }
+  Link.prototype._tick = function () {
+    if (!this.alive) return;
+    var now = Date.now();
+    if (now - this.lastSeen > CFG.deadAfterMs) { this._end("timeout"); return; }
+    this.rx.forEach(function (e, k, m) { if (now - e.at > 30000) m.delete(k); });
+    this._raw({ __n: "ping", t: now });
+  };
+  Link.prototype._raw = function (o) { try { if (this.conn.open) this.conn.send(o); } catch (e) { } };
+  Link.prototype._data = function (d) {
+    this.lastSeen = Date.now();
+    if (!d || typeof d !== "object") return;
+    switch (d.__n) {
+      case "ping": this._raw({ __n: "pong", t: d.t }); return;
+      case "pong": this.rtt = Date.now() - d.t; return;
+      case "m": this._deliver(d.d); return;
+      case "c": {
+        var e = this.rx.get(d.id);
+        if (!e) { e = { parts: new Array(d.n), got: 0, at: Date.now() }; this.rx.set(d.id, e); }
+        if (e.parts[d.i] === undefined) { e.parts[d.i] = d.d; e.got++; }
+        if (e.got === d.n) { this.rx.delete(d.id); this._deliver(e.parts.join("")); }
+        return;
+      }
+      default: if (this.h.onControl) this.h.onControl(d);
+    }
+  };
+  Link.prototype._deliver = function (s) {
+    var m; try { m = JSON.parse(s); } catch (e) { log("bad json", e); return; }
+    if (this.h.onMessage) this.h.onMessage(m);
+  };
+  Link.prototype.send = function (msg) { this.sendStr(JSON.stringify(msg)); };
+  Link.prototype.sendStr = function (s) { if (!this.alive) return; this.q.push(s); this._pump(); };
+  Link.prototype._drain = async function () {
+    while (this.alive && this.conn.dataChannel && this.conn.dataChannel.bufferedAmount > 512 * 1024) await sleep(30);
+  };
+  Link.prototype._pump = async function () {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (this.q.length && this.alive) {
+        var s = this.q.shift();
+        if (s.length <= CFG.chunkSize) { this._raw({ __n: "m", d: s }); }
+        else {
+          var id = (++this.seq).toString(36) + Math.random().toString(36).slice(2, 6);
+          var n = Math.ceil(s.length / CFG.chunkSize);
+          for (var i = 0; i < n && this.alive; i++) {
+            await this._drain();
+            this._raw({ __n: "c", id: id, i: i, n: n, d: s.slice(i * CFG.chunkSize, (i + 1) * CFG.chunkSize) });
+          }
+        }
+        if (this.conn.dataChannel && this.conn.dataChannel.bufferedAmount > (1 << 20)) await this._drain();
+      }
+    } finally { this.pumping = false; }
+  };
+  Link.prototype._end = function (reason) {
+    if (!this.alive) return;
+    this.alive = false; clearInterval(this.hb);
+    try { this.conn.close(); } catch (e) { }
+    if (this.h.onEnd) this.h.onEnd(reason);
+  };
+  Link.prototype.close = function () { this._end("local"); };
+
+  /* ---------- HOST (author) ---------- */
+  /* handlers: onStatus(text, level), onReady(id), onPeerJoin(clientId, name, isReconnect),
+               onPeerLeave(clientId, reason), onMessage(clientId, msg), onError(text, fatal) */
+  function host(room, h) {
+    h = h || {};
+    var id = peerId(room), clients = new Map();
+    var peer = null, closed = false, attempt = 0, sigIdx = 0, idTaken = 0, timer = null;
+    function say(m, l) { if (h.onStatus) h.onStatus(m, l || "info"); }
+
+    function restart(ms) {
+      if (closed) return;
+      clearTimeout(timer);
+      var old = peer; peer = null;
+      try { if (old) old.destroy(); } catch (e) { }
+      timer = setTimeout(boot, ms != null ? ms : backoff(attempt++));
+    }
+
+    function accept(conn) {
+      var link, cid = null;
+      var t = setTimeout(function () { if (!cid && link) link.close(); }, 10000);
+      link = new Link(conn, {
+        onControl: function (d) {
+          if (d.__n !== "hello" || cid) return;
+          cid = String(d.clientId || conn.peer).slice(0, 64);
+          var name = String(d.name || "").slice(0, 32);
+          var prev = clients.get(cid), re = !!prev;
+          clients.set(cid, { link: link, name: name });
+          if (prev) prev.link.close();
+          clearTimeout(t);
+          link._raw({ __n: "welcome" });
+          if (h.onPeerJoin) h.onPeerJoin(cid, name, re);
+        },
+        onMessage: function (m) { if (cid && h.onMessage) h.onMessage(cid, m); },
+        onEnd: function (r) {
+          clearTimeout(t);
+          if (!cid) return;
+          var cur = clients.get(cid);
+          if (cur && cur.link === link) { clients.delete(cid); if (h.onPeerLeave) h.onPeerLeave(cid, r); }
+        }
+      });
+    }
+
+    async function boot() {
+      if (closed) return;
+      var ice; try { ice = await loadIce(); } catch (e) { ice = []; }
+      if (closed) return;
+      say("Opening room…");
+      var p = peer = makePeer(id, CFG.signaling[sigIdx % CFG.signaling.length], ice, "all");
+      p.on("open", function () {
+        if (p !== peer) return;
+        attempt = 0; idTaken = 0;
+        say("Room open — waiting for players", "ok");
+        if (h.onReady) h.onReady(id);
+      });
+      p.on("connection", function (c) { if (p === peer) accept(c); });
+      p.on("disconnected", function () {
+        if (closed || p !== peer) return;
+        say("Signaling lost, reconnecting… (players stay connected)", "warn");
+        setTimeout(function () {
+          if (closed || p !== peer || p.destroyed) return;
+          try { p.reconnect(); } catch (e) { restart(); return; }
+          setTimeout(function () { if (!closed && p === peer && p.disconnected) restart(); }, 8000);
+        }, backoff(attempt++));
+      });
+      p.on("error", function (err) {
+        if (closed || p !== peer) return;
+        var t = err && err.type;
+        if (FATAL[t]) { if (h.onError) h.onError("Cannot host: " + t, true); close(); return; }
+        if (t === "unavailable-id") {
+          if (++idTaken > 8) { if (h.onError) h.onError("That room code is already in use by another host. Pick a different code.", true); close(); return; }
+          say("Room code still registered, retrying…", "warn"); restart(3000); return;
+        }
+        if (t === "peer-unavailable" || t === "webrtc") return;
+        sigIdx++; say("Signaling problem (" + t + "), retrying…", "warn"); restart();
+      });
+      p.on("close", function () { if (!closed && p === peer) restart(); });
+    }
+
+    function close() {
+      closed = true; clearTimeout(timer);
+      clients.forEach(function (c) { c.link.close(); }); clients.clear();
+      try { if (peer) peer.destroy(); } catch (e) { }
+      peer = null;
+    }
+
+    boot();
+    return {
+      id: id,
+      clients: function () { var a = []; clients.forEach(function (c, k) { a.push({ id: k, name: c.name, rttMs: c.link.rtt }); }); return a; },
+      send: function (cid, msg) { var c = clients.get(cid); if (c) c.link.send(msg); },
+      broadcast: function (msg, exceptId) {
+        var s = JSON.stringify(msg);
+        clients.forEach(function (c, k) { if (k !== exceptId) c.link.sendStr(s); });
+      },
+      kick: function (cid) { var c = clients.get(cid); if (c) c.link.close(); },
+      pathInfo: function (cid) { var c = clients.get(cid); return c ? pathInfo(c.link.conn) : Promise.resolve(null); },
+      close: close
+    };
+  }
+
+  /* ---------- JOIN (player) ---------- */
+  /* handlers: onStatus(text, level), onOpen({reconnect}), onClose(reason), onMessage(msg), onError(text, fatal)
+     IMPORTANT: on onOpen({reconnect:true}) the app should re-send its join request so the host sends a fresh snapshot. */
+  function join(room, name, h) {
+    h = h || {};
+    var hostId = peerId(room), clientId = getClientId();
+    var peer = null, link = null, closed = false, attempt = 0, everOpen = false, opening = false;
+    var timer = null, connTimer = null, startedAt = Date.now();
+    function say(m, l) { if (h.onStatus) h.onStatus(m, l || "info"); }
+
+    function schedule(ms) {
+      if (closed) return;
+      clearTimeout(timer);
+      timer = setTimeout(go, ms != null ? ms : backoff(attempt));
+    }
+    function dropPeer() { var p = peer; peer = null; try { if (p) p.destroy(); } catch (e) { } }
+
+    async function go() {
+      if (closed || opening || link) return;
+      opening = true; dropPeer(); clearTimeout(connTimer);
+      var n = attempt++;
+      var ice; try { ice = await loadIce(); } catch (e) { ice = []; }
+      if (closed) { opening = false; return; }
+      var policy = (n % 3 === 2 && hasTurn(ice)) ? "relay" : "all";
+      say((everOpen ? "Reconnecting" : "Connecting") + (n ? " (attempt " + (n + 1) + (policy === "relay" ? ", via relay" : "") + ")" : "") + "…");
+      var p = peer = makePeer(null, CFG.signaling[n % CFG.signaling.length], ice, policy);
+      var failed = false, opened = false;
+
+      function fail(why) {
+        if (failed || opened || closed || p !== peer) return;
+        failed = true; clearTimeout(connTimer); opening = false; log("attempt failed:", why);
+        if (!everOpen && Date.now() - startedAt > CFG.firstJoinGiveUpMs) {
+          close();
+          if (h.onError) h.onError("Could not reach the host. Check the room code and that the host's session is open. If you use a VPN or strict firewall, try another network.", true);
+          return;
+        }
+        say(why === "peer-unavailable" ? "Host not found yet, retrying…" : "Connection attempt failed, retrying…", "warn");
+        schedule();
+      }
+
+      connTimer = setTimeout(function () { fail("timeout"); }, CFG.connectTimeoutMs + 6000);
+      p.on("error", function (err) {
+        var t = err && err.type;
+        if (FATAL[t]) { close(); if (h.onError) h.onError("Cannot connect: " + t, true); return; }
+        fail(t || "error");
+      });
+      p.on("disconnected", function () { fail("signaling-lost"); });
+      p.on("open", function () {
+        if (failed || closed || p !== peer) return;
+        var c = p.connect(hostId, { reliable: true, serialization: "json" });
+        var cto = setTimeout(function () { fail("ice-timeout"); }, CFG.connectTimeoutMs);
+        c.on("error", function () { fail("conn-error"); });
+        c.on("close", function () { if (!opened) fail("closed-early"); });
+        c.on("open", function () {
+          clearTimeout(cto); clearTimeout(connTimer);
+          if (failed || closed || p !== peer) { try { c.close(); } catch (e) { } return; }
+          opened = true; opening = false;
+          var L = link = new Link(c, {
+            onControl: function () { /* 'welcome' etc. */ },
+            onMessage: function (m) { if (h.onMessage) h.onMessage(m); },
+            onEnd: function (r) {
+              if (closed || link !== L) return;
+              link = null;
+              say("Connection lost (" + r + "), reconnecting…", "warn");
+              if (h.onClose) h.onClose(r);
+              attempt = 0; schedule(300);
+            }
+          });
+          L._raw({ __n: "hello", clientId: clientId, name: name, v: 1 });
+          var re = everOpen; everOpen = true; attempt = 0;
+          try { p.disconnect(); } catch (e) { } // free the signaling socket; data channel stays up
+          say("Connected", "ok");
+          if (h.onOpen) h.onOpen({ reconnect: re });
+          pathInfo(c).then(function (i) { if (i) say("Connected (" + i.path + (i.rttMs != null ? ", " + i.rttMs + " ms" : "") + ")", "ok"); });
+        });
+      });
+    }
+
+    function wake() {
+      if (closed) return;
+      if (link) { if (Date.now() - link.lastSeen > CFG.deadAfterMs) link.close(); return; }
+      if (!opening) { attempt = 0; schedule(0); }
+    }
+    function onVis() { if (document.visibilityState === "visible") wake(); }
+    global.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", onVis);
+
+    function close() {
+      closed = true; clearTimeout(timer); clearTimeout(connTimer);
+      global.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", onVis);
+      if (link) { var l = link; link = null; l.close(); }
+      dropPeer();
+    }
+
+    go();
+    return {
+      send: function (msg) { if (!link) return false; link.send(msg); return true; },
+      connected: function () { return !!link; },
+      pathInfo: function () { return link ? pathInfo(link.conn) : Promise.resolve(null); },
+      leave: close
+    };
+  }
+
+  global.LostNet = { host: host, join: join, config: CFG, loadIce: loadIce };
+})(window);
+
+/* ---- P2P layer (LostNet / PeerJS): the author's browser is the host; players connect directly to it. ---- */
+/* LostNet is inlined above. Optional window.LOST_NET_CONFIG can still be set before this script. */
+if (typeof LostNet !== "undefined") {
+  // Match the original room-id scheme used by this app
+  LostNet.config.prefix = "lostrpg-";
+  // Prefer the known public TURN relays that the original app used (TCP/443 friendly)
+  if (!LostNet.config.turn || !LostNet.config.turn.length) {
+    LostNet.config.turn = [
+      {
+        urls: [
+          "turn:openrelay.metered.ca:80",
+          "turn:openrelay.metered.ca:443",
+          "turn:openrelay.metered.ca:443?transport=tcp",
+          "turns:openrelay.metered.ca:443?transport=tcp",
+        ],
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      },
+    ];
+  }
+}
+
+const lostUserName = (u) => u?.displayName || "Player";
+const lostRoomId = (code) => "lostrpg-" + String(code).toLowerCase(); // kept for compatibility / display
+
+function lostSendTo(cidOrUid, m) {
+  if (!lostNet || !lostHost) return;
+  const cid = lostConns.get(cidOrUid)?.cid || cidOrUid;
+  if (cid) lostNet.send(cid, m);
+}
+function lostSend(m) {
+  // player-side convenience
+  if (!lostNet || lostHost) return false;
+  return lostNet.send(m);
+}
+function lostBroadcast(m, exceptCid) {
+  if (!lostNet || !lostHost) return;
+  lostNet.broadcast(m, exceptCid);
+}
 const lostEffectiveFor = (uid) => lostPlayersData[uid]?.characterId || lostDummyCharacterId();
 function lostRefreshProfiles() {
   lostPlayerProfiles = Object.values(lostPlayersData)
@@ -2846,7 +3255,8 @@ function lostSavePlayers() {
   lostRefreshProfiles();
 }
 function lostOnlineStatus() {
-  lostSetRollStatus(lostHost ? "HOSTING · " + lostConns.size + " online" : "CONNECTED TO HOST");
+  const n = lostHost ? (lostNet ? lostNet.clients().length : lostConns.size) : 0;
+  lostSetRollStatus(lostHost ? "HOSTING · " + n + " online" : "CONNECTED TO HOST");
 }
 function lostApplyVitalDelta(id, delta) {
   const raw = lostRawCharacter(id);
@@ -2879,13 +3289,13 @@ function lostAdjustVital(id, key, delta) {
     return;
   }
   if (admin) lostApplyVitalDelta(id, { [key]: delta });
-  else lostSend(lostConn, { t: "vital", id, delta: { [key]: delta } });
+  else lostSend({ t: "vital", id, delta: { [key]: delta } });
 }
 function lostSyncPlayerVitalDelta(before, after) {
   if (
     !lostUser ||
     admin ||
-    !lostConn ||
+    !lostNet ||
     !before ||
     !after ||
     !assignedCharacterId ||
@@ -2902,7 +3312,7 @@ function lostSyncPlayerVitalDelta(before, after) {
   }
   const s = num(b.shield) - num(a.shield);
   if (s) delta.shield = s;
-  if (Object.keys(delta).length) lostSend(lostConn, { t: "vital", id: after.id, delta });
+  if (Object.keys(delta).length) lostSend({ t: "vital", id: after.id, delta });
 }
 function lostQueueAuthorVitals() {}
 function lostDeliver(ev) {
@@ -2910,7 +3320,7 @@ function lostDeliver(ev) {
     lostRollHist.push(ev);
     if (lostRollHist.length > 60) lostRollHist.shift();
     lostBroadcast({ t: "roll", ev });
-  } else lostSend(lostConn, { t: "roll", ev });
+  } else lostSend({ t: "roll", ev });
 }
 function lostMakeEv(type, who, title, extra) {
   return {
@@ -2952,7 +3362,8 @@ function lostAssignPlayer(button) {
   };
   lostSavePlayers();
   lostFlushBroadcast(true);
-  lostSend(lostConns.get(uid)?.conn, { t: "assign", characterId });
+  const entry = lostConns.get(uid);
+  if (entry) lostSendTo(entry.cid, { t: "assign", characterId });
   lostRenderPlayerLocks();
   T(
     "Table",
@@ -2986,80 +3397,53 @@ function lostUnassignPlayer(button) {
   }
   lostSavePlayers();
   lostFlushBroadcast(true);
-  lostSend(lostConns.get(uid)?.conn, { t: "assign", characterId: "" });
+  const entry = lostConns.get(uid);
+  if (entry) lostSendTo(entry.cid, { t: "assign", characterId: "" });
   lostRenderPlayerLocks();
 }
-function lostHostOnConn(conn) {
+
+function lostHostMessage(cid, msg) {
+  if (!msg || typeof msg !== "object") return;
+  // Find the player entry by cid
   let me = null;
-  conn.on("data", (msg) => {
-    if (!msg || typeof msg !== "object") return;
-    if (msg.t === "hello") {
-      const name = String(msg.name || "").trim();
-      if (!/^[a-zA-Z0-9_]{3,20}$/.test(name)) {
-        lostSend(conn, { t: "error", msg: "Invalid name." });
-        return;
-      }
-      const uid = "u:" + name.toLowerCase(),
-        old = lostConns.get(uid);
-      if (old && old.conn !== conn) {
-        try {
-          old.conn.close();
-        } catch (e) {}
-      }
-      me = { uid, name, conn };
-      lostConns.set(uid, me);
-      lostPlayersData[uid] = { ...lostPlayersData[uid], uid, username: name };
-      lostSavePlayers();
-      lostSend(conn, {
-        t: "welcome",
-        state: lostSessionState(),
-        assigned: lostPlayersData[uid]?.characterId || "",
-        rolls: lostRollHist,
-      });
-      lostOnlineStatus();
-      lostRenderPlayerLocks();
-      return;
+  for (const [uid, p] of lostConns) {
+    if (p.cid === cid) {
+      me = p;
+      break;
     }
-    if (!me) return;
-    if (msg.t === "vital" && msg.delta && typeof msg.delta === "object") {
-      const asg = lostPlayersData[me.uid]?.characterId;
-      if (!asg || asg !== msg.id) return;
-      const d = {};
-      for (const k of ["hp", "san", "shield"])
-        if (Number.isInteger(msg.delta[k]) && Math.abs(msg.delta[k]) <= 1000) d[k] = msg.delta[k];
-      lostApplyVitalDelta(msg.id, d);
-    } else if (msg.t === "roll" && msg.ev && msg.ev.type === "roll") {
-      const e = msg.ev,
-        eff = lostEffectiveFor(me.uid);
-      if (!eff || String(e.characterId) !== eff) return;
-      const r = lostCleanRoll(e.r);
-      if (!r) return;
-      const ev = {
-        type: "roll",
-        uid: me.uid,
-        actor: me.name,
-        who: String(e.who || "").slice(0, 60),
-        title: String(e.title || "").slice(0, 80),
-        characterId: eff,
-        r,
-        ex: lostCleanEx(e.ex),
-        clock: String(e.clock || "").slice(0, 16),
-      };
-      lostRollHist.push(ev);
-      if (lostRollHist.length > 60) lostRollHist.shift();
-      lostPaintRemoteRoll(ev);
-      lostBroadcast({ t: "roll", ev }, conn);
-    }
-  });
-  conn.on("error", (e) => console.warn("player connection error", e));
-  conn.on("close", () => {
-    if (me && lostConns.get(me.uid)?.conn === conn) {
-      lostConns.delete(me.uid);
-      lostOnlineStatus();
-      lostRenderPlayerLocks();
-    }
-  });
+  }
+  if (!me) return;
+  if (msg.t === "vital" && msg.delta && typeof msg.delta === "object") {
+    const asg = lostPlayersData[me.uid]?.characterId;
+    if (!asg || asg !== msg.id) return;
+    const d = {};
+    for (const k of ["hp", "san", "shield"])
+      if (Number.isInteger(msg.delta[k]) && Math.abs(msg.delta[k]) <= 1000) d[k] = msg.delta[k];
+    lostApplyVitalDelta(msg.id, d);
+  } else if (msg.t === "roll" && msg.ev && msg.ev.type === "roll") {
+    const e = msg.ev,
+      eff = lostEffectiveFor(me.uid);
+    if (!eff || String(e.characterId) !== eff) return;
+    const r = lostCleanRoll(e.r);
+    if (!r) return;
+    const ev = {
+      type: "roll",
+      uid: me.uid,
+      actor: me.name,
+      who: String(e.who || "").slice(0, 60),
+      title: String(e.title || "").slice(0, 80),
+      characterId: eff,
+      r,
+      ex: lostCleanEx(e.ex),
+      clock: String(e.clock || "").slice(0, 16),
+    };
+    lostRollHist.push(ev);
+    if (lostRollHist.length > 60) lostRollHist.shift();
+    lostPaintRemoteRoll(ev);
+    lostBroadcast({ t: "roll", ev }, cid);
+  }
 }
+
 function lostClientData(msg) {
   if (!msg || typeof msg !== "object") return;
   if (msg.t === "welcome") {
@@ -3080,66 +3464,19 @@ function lostClientData(msg) {
   else if (msg.t === "error") {
     lostFail(msg.msg || "Rejected by the host.");
   }
-  // msg.t === "ping" (host heartbeat) needs no handling: it only keeps the NAT/relay path warm.
 }
-
-/* ---- connection reliability helpers ---- */
-async function lostAcquireWakeLock() {
-  // Keeps the host's screen (and therefore the tab) awake so the room does not silently go offline.
-  try {
-    if (!navigator.wakeLock || lostWakeLock || document.visibilityState !== "visible") return;
-    lostWakeLock = await navigator.wakeLock.request("screen");
-    lostWakeLock.addEventListener("release", () => {
-      lostWakeLock = null;
-    });
-  } catch (e) {
-    lostWakeLock = null;
-  }
-}
-function lostReleaseWakeLock() {
-  try {
-    lostWakeLock && lostWakeLock.release();
-  } catch (e) {}
-  lostWakeLock = null;
-}
-function lostStartHeartbeat() {
-  clearInterval(lostHeartbeat);
-  lostHeartbeat = setInterval(() => {
-    if (lostHost && lostConns.size) lostBroadcast({ t: "ping", ts: Date.now() });
-  }, 20000);
-}
-function lostReconnectSignalling() {
-  const p = lostPeer;
-  if (p && p.disconnected && !p.destroyed) {
-    try {
-      p.reconnect();
-    } catch (e) {}
-  }
-}
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible") return;
-  if (lostHost && admin) lostAcquireWakeLock();
-  lostReconnectSignalling();
-});
-addEventListener("online", lostReconnectSignalling);
 
 function lostLeave() {
   const wasPlayer = lostRole === "player";
-  lostJoinSeq++; // invalidates any pending join retry
   clearTimeout(lostBcastTimer);
-  clearInterval(lostHeartbeat);
-  lostHeartbeat = null;
-  lostReleaseWakeLock();
-  const p = lostPeer,
-    c = lostConn;
-  lostPeer = null;
-  lostConn = null;
+  const n = lostNet;
+  lostNet = null;
   lostRole = null;
   try {
-    c && c.close();
-  } catch (e) {}
-  try {
-    p && p.destroy();
+    if (n) {
+      if (typeof n.close === "function") n.close();
+      else if (typeof n.leave === "function") n.leave();
+    }
   } catch (e) {}
   lostConns.clear();
   lostHost = false;
@@ -3151,7 +3488,6 @@ function lostLeave() {
   lostLastBcast = "";
   lostVitalsReady = false;
   if (wasPlayer) {
-    // Session closed: drop the session from memory (and storage on non-author devices).
     lostClearCampaignStorage();
     lostResetSessionMemory();
     $("#L").innerHTML = '<div class="e0">— Session closed · campaign data cleared —</div>';
@@ -3164,218 +3500,131 @@ function lostFail(msg) {
   lostLeave();
   lostAuthMessage(msg);
 }
-/* ICE: several STUN servers for direct links + TURN relays as a fallback for strict NATs, CGNAT and mobile data.
-   The public "openrelayproject" credentials below are shared and can be rate-limited or revoked at any time.
-   For reliable joins, add your own TURN credentials (free tiers: Metered, Cloudflare Realtime TURN, Xirsys) in one of two ways:
-     1) before this script loads:  window.LOST_TURN_SERVERS = [{ urls: ["turn:host:443?transport=tcp", "turns:host:443?transport=tcp"], username: "...", credential: "..." }];
-     2) at runtime, in the browser console of any device:  localStorage.lost_turn_servers = JSON.stringify([...same array...]);
-   Custom servers are tried first. The TCP/443 and turns: entries are what get through school, office and mobile firewalls. */
-const LOST_ICE_DEFAULT = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:stun2.l.google.com:19302" },
-  { urls: "stun:global.stun.twilio.com:3478" },
-  { urls: "stun:stun.cloudflare.com:3478" },
-  {
-    urls: [
-      "turn:openrelay.metered.ca:80",
-      "turn:openrelay.metered.ca:443",
-      "turn:openrelay.metered.ca:443?transport=tcp",
-      "turns:openrelay.metered.ca:443?transport=tcp",
-    ],
-    username: "openrelayproject",
-    credential: "openrelayproject",
-  },
-];
-function lostIceServers() {
-  const custom = [];
-  try {
-    if (Array.isArray(window.LOST_TURN_SERVERS)) custom.push(...window.LOST_TURN_SERVERS);
-  } catch (e) {}
-  try {
-    const saved = JSON.parse(localStorage.lost_turn_servers || "null");
-    if (Array.isArray(saved)) custom.push(...saved);
-  } catch (e) {}
-  return [...custom.filter((s) => s && s.urls), ...LOST_ICE_DEFAULT];
-}
-const lostPeerOpts = () => ({
-  debug: 1,
-  config: { iceServers: lostIceServers(), sdpSemantics: "unified-plan", iceCandidatePoolSize: 4 },
-});
-function lostPeerErrorText(e, joining) {
-  switch (e.type) {
-    case "unavailable-id":
-      return "That room code is already in use (another host, or your previous session has not expired yet — wait ~1 minute or pick another code).";
-    case "invalid-id":
-      return "That room code is not valid. Use letters/numbers, with - or _ only in the middle.";
-    case "peer-unavailable":
-      return "No session found with that room code. Is the author online and hosting?";
-    case "network":
-    case "server-error":
-    case "socket-error":
-    case "socket-closed":
-      return "Cannot reach the PeerJS signalling server. Check your internet connection and try again.";
-    case "browser-incompatible":
-      return "This browser does not support WebRTC.";
-    case "webrtc":
-      return "WebRTC connection failed (network/firewall). Try another network, turn off VPNs/privacy extensions, or ask the author to add a TURN server.";
-    default:
-      return (
-        (joining ? "Connection error: " : "Could not start the session: ") +
-        (e.type || e.message || "unknown")
-      );
-  }
-}
+
 function lostStartHost(room) {
+  if (typeof LostNet === "undefined") {
+    lostAuthMessage("LostNet is not available (inlined transport failed to initialize).");
+    return;
+  }
   lostAuthMessage("Starting session…");
   lostRole = "host";
   lostRoom = room;
-  const peer = (lostPeer = new Peer(lostRoomId(room), lostPeerOpts()));
-  const timer = setTimeout(() => {
-    if (!lostHost && lostPeer === peer)
-      lostFail(
-        "Timed out reaching the PeerJS signalling server. Check your connection and try again.",
-      );
-  }, 20000);
-  peer.on("open", () => {
-    clearTimeout(timer);
-    lostHost = true;
-    lostMarkAuthorDevice();
-    lostSetLoggedInUI(lostUser, true);
-    lostPlayersUnsub = () => {};
-    lostCloudReady = true;
-    lostRefreshProfiles();
-    lostRenderPlayerLocks();
-    lostOnlineStatus();
-    lostStartHeartbeat();
-    lostAcquireWakeLock();
-    $("#L").innerHTML = '<div class="e0">— No rolls recorded in this session —</div>';
-    render();
-  });
-  peer.on("connection", lostHostOnConn);
-  peer.on("error", (e) => {
-    clearTimeout(timer);
-    console.error(e);
-    if (lostPeer !== peer) return;
-    if (!lostHost) lostFail(lostPeerErrorText(e, false));
-    else lostSetRollStatus("NETWORK ERROR · " + e.type, true);
-  });
-  peer.on("disconnected", () => {
-    if (lostPeer !== peer || peer.destroyed) return;
-    lostSetRollStatus("RECONNECTING TO SIGNALLING…", true);
-    setTimeout(() => {
-      try {
-        if (lostPeer === peer && !peer.destroyed) peer.reconnect();
-      } catch (e) {}
-    }, 1500);
+  lostNet = LostNet.host(room, {
+    onStatus(text, level) {
+      if (level === "ok") {
+        lostSetRollStatus(text);
+      } else if (level === "warn") {
+        lostSetRollStatus(text, true);
+      } else {
+        lostAuthMessage(text);
+      }
+    },
+    onReady(id) {
+      lostHost = true;
+      lostMarkAuthorDevice();
+      lostSetLoggedInUI(lostUser, true);
+      lostPlayersUnsub = () => {};
+      lostCloudReady = true;
+      lostRefreshProfiles();
+      lostRenderPlayerLocks();
+      lostOnlineStatus();
+      $("#L").innerHTML = '<div class="e0">— No rolls recorded in this session —</div>';
+      render();
+    },
+    onPeerJoin(cid, name, isReconnect) {
+      const clean = String(name || "").trim();
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(clean)) {
+        lostNet.send(cid, { t: "error", msg: "Invalid name." });
+        lostNet.kick(cid);
+        return;
+      }
+      const uid = "u:" + clean.toLowerCase();
+      // close any previous entry for this uid (different tab / stale)
+      const prev = lostConns.get(uid);
+      if (prev && prev.cid !== cid) {
+        try {
+          lostNet.kick(prev.cid);
+        } catch (e) {}
+      }
+      lostConns.set(uid, { uid, name: clean, cid });
+      lostPlayersData[uid] = { ...lostPlayersData[uid], uid, username: clean, clientId: cid };
+      lostSavePlayers();
+      lostNet.send(cid, {
+        t: "welcome",
+        state: lostSessionState(),
+        assigned: lostPlayersData[uid]?.characterId || "",
+        rolls: lostRollHist,
+      });
+      lostOnlineStatus();
+      lostRenderPlayerLocks();
+    },
+    onPeerLeave(cid, reason) {
+      for (const [uid, p] of [...lostConns]) {
+        if (p.cid === cid) {
+          lostConns.delete(uid);
+          break;
+        }
+      }
+      lostOnlineStatus();
+      lostRenderPlayerLocks();
+    },
+    onMessage(cid, msg) {
+      lostHostMessage(cid, msg);
+    },
+    onError(text, fatal) {
+      if (fatal) lostFail(text);
+      else lostSetRollStatus(text, true);
+    },
   });
 }
-/* Joining: up to LOST_JOIN_ATTEMPTS tries with a fresh peer each time, because a single failed
-   ICE negotiation or a briefly unreachable signalling server should not lock a player out. */
-const LOST_JOIN_ATTEMPTS = 3;
-function lostStartJoin(room, attempt = 1) {
-  if (attempt === 1) {
-    // Players never keep campaign data: start from a clean memory state (storage is only wiped on non-author devices).
-    lostClearCampaignStorage();
-    lostResetSessionMemory();
+
+function lostStartJoin(room) {
+  if (typeof LostNet === "undefined") {
+    lostAuthMessage("LostNet is not available (inlined transport failed to initialize).");
+    return;
   }
+  // Players never keep campaign data: start from a clean memory state.
+  lostClearCampaignStorage();
+  lostResetSessionMemory();
   lostRole = "player";
-  lostAuthMessage(
-    attempt > 1
-      ? `Connecting to the host… (attempt ${attempt}/${LOST_JOIN_ATTEMPTS})`
-      : "Connecting to the host…",
-  );
-  const peer = (lostPeer = new Peer(undefined, lostPeerOpts()));
-  let conn = null,
-    done = false,
-    settled = false,
-    connectTimer = null,
-    welcomeTimer = null;
-  const fail = (m, retryable = true) => {
-    if (settled || lostPeer !== peer) return;
-    settled = true;
-    clearTimeout(connectTimer);
-    clearTimeout(welcomeTimer);
-    if (retryable && !lostVitalsReady && attempt < LOST_JOIN_ATTEMPTS) {
-      lostAuthMessage(
-        `Attempt ${attempt}/${LOST_JOIN_ATTEMPTS} failed — retrying… (${m.replace(/\.$/, "")})`,
-      );
-      const seq = lostJoinSeq;
-      lostPeer = null;
-      lostConn = null;
-      try {
-        conn && conn.close();
-      } catch (e) {}
-      try {
-        peer.destroy();
-      } catch (e) {}
-      setTimeout(
-        () => {
-          // Abort if the player pressed LEAVE / started something else in the meantime.
-          if (seq !== lostJoinSeq || lostRole !== "player" || lostPeer) return;
-          lostStartJoin(room, attempt + 1);
-        },
-        1200 * attempt,
-      );
-      return;
-    }
-    lostFail(m);
-  };
-  connectTimer = setTimeout(() => {
-    if (!done)
-      fail(
-        "Could not reach the host (timed out). Check the room code, and that the author has started the session.",
-      );
-  }, 25000);
-  peer.on("open", () => {
-    if (lostPeer !== peer) return;
-    conn = lostConn = peer.connect(lostRoomId(room), { reliable: true });
-    // Surface hard ICE failures immediately instead of waiting for the timeout.
-    try {
-      const pc = conn.peerConnection;
-      if (pc)
-        pc.addEventListener("iceconnectionstatechange", () => {
-          console.info("ICE connection state:", pc.iceConnectionState);
-          if (pc.iceConnectionState === "failed")
-            fail(
-              "Could not open a direct or relayed connection to the host (network/firewall blocked it).",
-            );
-        });
-    } catch (e) {}
-    conn.on("open", () => {
-      done = true;
-      clearTimeout(connectTimer);
-      lostSend(conn, { t: "hello", name: lostUser.displayName });
-      // The host sends the whole scene in the welcome message; over a relay this can take a while.
-      welcomeTimer = setTimeout(() => {
-        if (!lostVitalsReady && lostConn === conn)
-          fail("The host did not answer. Is the author running this version of the page?");
-      }, 30000);
-    });
-    conn.on("data", lostClientData);
-    conn.on("error", (e) => {
-      console.error(e);
-      fail("Connection error: " + (e.type || e.message || "unknown"));
-    });
-    conn.on("close", () => {
-      if (lostConn === conn)
-        fail("Disconnected from the host. Join again once the session is running.");
-    });
-  });
-  peer.on("disconnected", () => {
-    if (lostPeer !== peer || peer.destroyed) return;
-    try {
-      peer.reconnect();
-    } catch (e) {}
-  });
-  peer.on("error", (e) => {
-    console.error(e);
-    fail(lostPeerErrorText(e, true), !["browser-incompatible", "invalid-id"].includes(e.type));
+  lostAuthMessage("Connecting to the host…");
+  lostNet = LostNet.join(room, lostUser.displayName, {
+    onStatus(text, level) {
+      if (level === "ok") {
+        lostSetRollStatus(text);
+        lostAuthMessage(text);
+      } else if (level === "warn") {
+        lostAuthMessage(text);
+      } else {
+        lostAuthMessage(text);
+      }
+    },
+    onOpen({ reconnect }) {
+      // LostNet already sent the hello; host will reply with welcome (and on reconnect rebinds via clientId).
+      // If reconnect, the host's onPeerJoin(isReconnect=true) will push a fresh welcome/snapshot.
+      lostOnlineStatus();
+      if (reconnect) {
+        // optional: could send a lightweight rejoin request, but hello already did the job
+      }
+    },
+    onClose(reason) {
+      // LostNet will automatically schedule a reconnect; just surface the status
+      lostAuthMessage("Connection lost (" + reason + "), reconnecting…");
+      lostVitalsReady = false;
+    },
+    onMessage(msg) {
+      lostClientData(msg);
+    },
+    onError(text, fatal) {
+      if (fatal) lostFail(text);
+      else lostAuthMessage(text);
+    },
   });
 }
+
 function lostAuthAction(action) {
   if (action === "logout") {
-    const had = !!lostPeer || !!lostRole;
+    const had = !!lostNet || !!lostRole;
     lostLeave();
     lostAuthMessage(
       had ? "Disconnected." : "Host a session (author) or join one with the room code.",
@@ -3409,7 +3658,13 @@ function lostAuthAction(action) {
     );
     return;
   }
-  if (lostPeer || lostRole) return;
+  if (typeof LostNet === "undefined") {
+    lostAuthMessage(
+      "LostNet is not available (inlined transport failed to initialize).",
+    );
+    return;
+  }
+  if (lostNet || lostRole) return;
   const name = $("#auth-username").value.trim(),
     room = $("#auth-password").value.trim().toLowerCase();
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(name)) {
@@ -3438,7 +3693,10 @@ function lostAuthAction(action) {
 }
 addEventListener("beforeunload", () => {
   try {
-    lostPeer && lostPeer.destroy();
+    if (lostNet) {
+      if (typeof lostNet.close === "function") lostNet.close();
+      else if (typeof lostNet.leave === "function") lostNet.leave();
+    }
   } catch (e) {}
 });
 /* Drag & drop a session JSON anywhere on the login screen */
