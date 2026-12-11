@@ -3202,26 +3202,14 @@ document.addEventListener("click", (e) => {
   global.LostNet = { host: host, join: join, config: CFG, loadIce: loadIce };
 })(window);
 
-/* ---- P2P layer (LostNet / PeerJS): the author's browser is the host; players connect directly to it. ---- */
-/* LostNet is inlined above. Optional window.LOST_NET_CONFIG can still be set before this script. */
+/* ---- P2P layer (LostNet / PeerJS + LostHybrid relay fallback): host's browser is the host; players try WebRTC first, then encrypted MQTT relay. ---- */
+/* LostNet is inlined above. Load lost-relay.js after this file to get LostHybrid. Optional window.LOST_NET_CONFIG / LOST_RELAY_CONFIG can still be set before the scripts. */
 if (typeof LostNet !== "undefined") {
   // Match the original room-id scheme used by this app
   LostNet.config.prefix = "lostrpg-";
-  // Prefer the known public TURN relays that the original app used (TCP/443 friendly)
-  if (!LostNet.config.turn || !LostNet.config.turn.length) {
-    LostNet.config.turn = [
-      {
-        urls: [
-          "turn:openrelay.metered.ca:80",
-          "turn:openrelay.metered.ca:443",
-          "turn:openrelay.metered.ca:443?transport=tcp",
-          "turns:openrelay.metered.ca:443?transport=tcp",
-        ],
-        username: "openrelayproject",
-        credential: "openrelayproject",
-      },
-    ];
-  }
+  // Dead openrelay.metered.ca TURN block removed (service is gone).
+  // Hybrid relay (LostHybrid / lost-relay.js) covers CGNAT / symmetric NAT / strict firewalls over WSS:443.
+  // If you later add a free Cloudflare or Metered TURN key, put it in LostNet.config.turn here.
 }
 
 const lostUserName = (u) => u?.displayName || "Player";
@@ -3502,14 +3490,14 @@ function lostFail(msg) {
 }
 
 function lostStartHost(room) {
-  if (typeof LostNet === "undefined") {
-    lostAuthMessage("LostNet is not available (inlined transport failed to initialize).");
+  if (typeof LostHybrid === "undefined") {
+    lostAuthMessage("LostHybrid is not available (load lost-relay.js after app.js).");
     return;
   }
   lostAuthMessage("Starting session…");
   lostRole = "host";
   lostRoom = room;
-  lostNet = LostNet.host(room, {
+  lostNet = LostHybrid.host(room, {
     onStatus(text, level) {
       if (level === "ok") {
         lostSetRollStatus(text);
@@ -3579,8 +3567,8 @@ function lostStartHost(room) {
 }
 
 function lostStartJoin(room) {
-  if (typeof LostNet === "undefined") {
-    lostAuthMessage("LostNet is not available (inlined transport failed to initialize).");
+  if (typeof LostHybrid === "undefined") {
+    lostAuthMessage("LostHybrid is not available (load lost-relay.js after app.js).");
     return;
   }
   // Players never keep campaign data: start from a clean memory state.
@@ -3588,7 +3576,7 @@ function lostStartJoin(room) {
   lostResetSessionMemory();
   lostRole = "player";
   lostAuthMessage("Connecting to the host…");
-  lostNet = LostNet.join(room, lostUser.displayName, {
+  lostNet = LostHybrid.join(room, lostUser.displayName, {
     onStatus(text, level) {
       if (level === "ok") {
         lostSetRollStatus(text);
@@ -3652,15 +3640,9 @@ function lostAuthAction(action) {
     );
     return;
   }
-  if (typeof Peer === "undefined") {
+  if (typeof LostHybrid === "undefined") {
     lostAuthMessage(
-      "The connection library (PeerJS) failed to load. Check your internet / ad-blocker and reload.",
-    );
-    return;
-  }
-  if (typeof LostNet === "undefined") {
-    lostAuthMessage(
-      "LostNet is not available (inlined transport failed to initialize).",
+      "LostHybrid is not available (load lost-relay.js after app.js). PeerJS is optional — the relay works without it.",
     );
     return;
   }
