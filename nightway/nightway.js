@@ -193,6 +193,34 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
     }).join("");
   };
 
+  /* accessible names + sheet-only panel toggle, applied after each render */
+  function a11y(el) {
+    el.querySelectorAll("[data-nw]").forEach((f) => {
+      f.id = "f-" + f.dataset.nw.replace(/\./g, "-");
+      const l = f.previousElementSibling;
+      if (l && l.tagName === "LABEL") l.htmlFor = f.id;
+      else f.setAttribute("aria-label", f.placeholder || (f.dataset.nw.endsWith(".stat") ? "Atributo da rolagem" : f.dataset.nw));
+    });
+    el.querySelectorAll("button").forEach((b) => {
+      const t = b.textContent.trim();
+      if (!["+", "−", "-", "✕"].includes(t)) return;
+      const box = b.closest(".nwstat, .sl, .nwslot");
+      const name = b.dataset.k || box?.querySelector("input, span, b")?.value || box?.querySelector("span, b")?.textContent || "item";
+      b.title = (t === "✕" ? "Excluir " : t === "+" ? "Aumentar " : "Diminuir ") + name;
+      b.setAttribute("aria-label", b.title);
+    });
+    const bar = el.querySelector(".tb .row");
+    if (bar) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "b s"; b.textContent = "☰ PAINÉIS";
+      const sync = () => b.setAttribute("aria-pressed", document.body.classList.contains("nw-panels"));
+      b.onclick = () => { document.body.classList.toggle("nw-panels"); sync(); };
+      sync(); bar.prepend(b);
+    }
+    const h = document.querySelector("header");
+    el.style.setProperty("--nw-top", (h && /sticky|fixed/.test(getComputedStyle(h).position) ? h.offsetHeight : 0) + "px");
+  }
+
   function view(c) {
     if (!c) return;
     try {
@@ -204,7 +232,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
       const weaponsList = w.weapons || [{}, {}],
         armorList = w.armor || [{}, {}, {}],
         accList = w.acc || [{}, {}];
-      const tab = (typeof TAB !== "undefined" && TAB === "imp") ? "imp" : "main",
+      const tab = (typeof TAB !== "undefined" && ["imp", "cmb", "inv"].includes(TAB)) ? TAB : "main",
         used = (c.inv || []).length,
         slotCount = slots(c);
       const inv = Array.from({ length: Math.max(slotCount, used) }, (_, j) =>
@@ -215,23 +243,25 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
       const body =
         tab === "imp"
           ? `<div class="nwhead">ARMADURA</div><div class="mt">Armaduras e acessórios <b>não</b> modificam atributos da ficha (TRIPAS, CARNE, etc. ficam travados). Podem afetar apenas VIDA, BARRA (stamina) e DANO.</div><div class="nwgrid">${["TOPO", "MEIO", "BAIXO"].map((l, j) => itemCard(c, "armor", j, l)).join("")}</div><div class="nwhead">ACESSÓRIOS</div><div class="nwgrid">${["ACESSÓRIO 1", "ACESSÓRIO 2"].map((l, j) => itemCard(c, "acc", j, l)).join("")}</div>`
-          : `<div class="nwhead">VOCÊ.</div><div class="nwid"><div><label>Seu Nome</label>${inp("name", c.name)}</div><div><label>Seu Gênero</label>${inp("nw.info.gender", i.gender)}</div><div><label>Sua Idade</label>${inp("nw.info.age", i.age)}</div><div><label>Sua "Classe" (Guerreiro, mago, etc.)</label>${inp("nw.info.cls", i.cls)}</div></div>
+          : tab === "main" ? `<div class="nwhead">VOCÊ.</div><div class="nwid"><div><label>Seu Nome</label>${inp("name", c.name)}</div><div><label>Seu Gênero</label>${inp("nw.info.gender", i.gender)}</div><div><label>Sua Idade</label>${inp("nw.info.age", i.age)}</div><div><label>Sua "Classe" (Guerreiro, mago, etc.)</label>${inp("nw.info.cls", i.cls)}</div></div>
 <div class="mt">Equipamentos: ${weaponsList.filter((x) => x && x.n).length}/2 armas · ${armorList.filter((x) => x && x.n).length}/3 armaduras · ${accList.filter((x) => x && x.n).length}/2 acessórios · Inventário base 2 + CARNE</div>
 <label>Sua história <span class="mt">(Não mencione o lorde das sombras. Mas você sabe que uma hora ele apareceu, e ele é seu objetivo.)</span></label>${area("nw.info.story", i.story, "⚿> …", 4)}
-${stats(c)}<div class="nwhead">ARMAS</div><div class="nwgrid">${weapons(c)}</div>
+${stats(c)}`
+          : tab === "cmb" ? `<div class="nwhead">ARMAS</div><div class="nwgrid">${weapons(c)}</div>
 <div class="row sp"><div class="nwhead" style="flex:1">PERÍCIAS <span class="mt">(rolagens nomeadas — sem custo de stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addpericia">+ PERÍCIA</button>' : ""}</div><div class="nwgrid">${pericias(c)}</div>
-<div class="row sp"><div class="nwhead" style="flex:1">AÇÕES ESPECIAIS <span class="mt">(consomem stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addskill">+ AÇÃO</button>' : ""}</div><div class="nwgrid">${acoes(c)}</div>
-<div class="row sp"><div class="nwhead" style="flex:1">INVENTÁRIO · <span class="${used > slotCount ? "pz" : "o"}">${used}/${slotCount}</span> <span class="mt">(2 + CARNE)</span></div>${admin ? `<span class="row"><button class="b s" data-a="nw" data-op="slot" data-d="-1">−</button><button class="b s" data-a="nw" data-op="slot" data-d="1">+</button></span>` : ""}</div>
+<div class="row sp"><div class="nwhead" style="flex:1">AÇÕES ESPECIAIS <span class="mt">(consomem stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addskill">+ AÇÃO</button>' : ""}</div><div class="nwgrid">${acoes(c)}</div>`
+          : `<div class="row sp"><div class="nwhead" style="flex:1">INVENTÁRIO · <span class="${used > slotCount ? "pz" : "o"}">${used}/${slotCount}</span> <span class="mt">(2 + CARNE)</span></div>${admin ? `<span class="row"><button class="b s" data-a="nw" data-op="slot" data-d="-1">−</button><button class="b s" data-a="nw" data-op="slot" data-d="1">+</button></span>` : ""}</div>
 <div class="inv">${inv}</div>${admin ? '<div class="row" style="margin-top:4px"><input id="nwadd" placeholder="Novo item…" style="flex:1"><button class="b am" data-a="nw" data-op="addi">ADICIONAR</button></div>' : ""}`;
       const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><span class="row">${typeof sb === "function" ? sb(c) : ""}<button class="b s" data-a="nwexpchar" title="Baixar só este personagem (.json)">⇧ EXPORTAR</button>${admin ? '<button class="b s" data-a="edit">EDIT</button>' : ""}<button class="b s" data-a="close">FECHAR</button></span></div>
 <div class="pd sh nwm"><div><div class="im">${im(c, "SEM IMAGEM")}</div></div><div>
 <div class="two nw-two-vitals">${bar(h[0], h[1], "hp")}${bar(s[0], s[1], "sn")}</div>${typeof lostVitalsControls === "function" ? lostVitalsControls(c) : ""}
-<div class="row nwtabs">${[["main", "PRINCIPAL"], ["imp", "ARMADURA"]].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}">${t}</button>`).join("")}</div>${body}</div></div>`;
+<div class="row nwtabs">${[["main", "PERSONAGEM"], ["cmb", "COMBATE"], ["inv", "INVENTÁRIO"], ["imp", "ARMADURA"]].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${tab == k}">${t}</button>`).join("")}</div>${body}</div></div>`;
       const el = $("#v");
       if (el) {
         el._h = null;
         setH(el, html);
         el.classList.remove("hid");
+        a11y(el);
       }
       document.body.classList.add("full");
     } catch (err) {
@@ -326,6 +356,7 @@ ${stats(c)}<div class="nwhead">ARMAS</div><div class="nwgrid">${weapons(c)}</div
     if (persist) try { localStorage.setItem(KEY, mode); } catch (e) {}
     const b = document.body;
     b.classList.toggle("nw", on());
+    document.documentElement.lang = on() ? "pt-BR" : "en";
     b.classList.toggle("nw-crt", on() && crt !== "off");
     b.classList.toggle("nw-warp", on() && crt === "warp");
     const mb = $("#nwbtn"), cb = $("#nwcrtbtn");
