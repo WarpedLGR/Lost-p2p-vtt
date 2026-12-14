@@ -116,16 +116,10 @@ const NW = (() => {
     let h = "";
     for (let i = 0; i < nHearts; i++) {
       const need = i * 2;
-      // clip width in viewBox units (32 wide): 0 / 16 / 32 → empty / half / full
-      let clipW = 0;
-      if (v >= need + 2) clipW = 32;
-      else if (v >= need + 1) clipW = 16;
-      const uid = "nwH" + i + "_" + m + "_" + v;
-      h += `<span class="nw-heart" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28" focusable="false">
-  <defs><clipPath id="${uid}"><rect x="0" y="0" width="${clipW}" height="32"/></clipPath></defs>
-  <path d="${path}" fill="#1a1a1a" stroke="#c8c8c8" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="${path}" fill="#e22828" clip-path="url(#${uid})"/>
-</svg></span>`;
+      const half = "M16 28C16 28 4 20 4 12C4 7.5 7.5 4 12 4C14.2 4 15.5 5.2 16 6.5Z";
+      const fill = v >= need + 2 ? path : v >= need + 1 ? half : "";
+      // no clipPath/ids: duplicate ids resolved into the hidden party card and blanked the sheet hearts
+      h += `<span class="nw-heart" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28" focusable="false"><path d="${path}" fill="#1a1a1a" stroke="#c8c8c8" stroke-width="1.5" stroke-linejoin="round"/>${fill ? `<path d="${fill}" fill="#e22828"/>` : ""}</svg></span>`;
     }
     return `<div class="nw-vitals"><div class="lb"><span>HEALTH</span><span>${v}/${m} HP</span></div><div class="nw-hearts" title="${v}/${m} HP">${h}</div></div>`;
   }
