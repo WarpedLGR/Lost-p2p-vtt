@@ -9,10 +9,10 @@ body[data-tab=main] :is(#adm,#ib,#enemy-sidebar,#library-sidebar),
 body[data-tab=combat] :is(#workspace,#library-sidebar),
 body[data-tab=lib] :is(#adm,#ib,#lt,#workspace,#shared-initiative,#roll-panel),
 body[data-tab=session] :is(#ib,#lt,#workspace,#shared-initiative,#roll-panel,#enemy-sidebar,#library-sidebar){display:none!important}
-body .play-layout{grid-template-columns:minmax(0,1fr)}
+#main .play-layout{grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){
-body[data-tab=combat] .play-layout{grid-template-columns:320px minmax(0,1fr)}
-body[data-tab=lib] .play-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body[data-tab=combat] #main .play-layout{grid-template-columns:320px minmax(0,1fr)}
+body[data-tab=lib] #main .play-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ini.now{outline:2px solid currentColor;font-weight:700}
 .ini.next{border-left:4px dashed currentColor}
 .ini.done{opacity:.65}
