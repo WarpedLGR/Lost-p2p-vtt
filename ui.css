@@ -21,11 +21,15 @@ body[data-tab=lib] #main .play-layout{grid-template-columns:repeat(2,minmax(0,1f
 .nwtabs-l .b{flex:1 0 auto;min-height:44px}
 /* sheet columns may shrink: the no-wrap tab row was forcing them wider than a phone */
 #v .sh>*{min-width:0}
+/* nightway fixes the header at 42px, which cut off its buttons on phones */
+body.nw .bar{height:auto;min-height:42px}
+/* phones: the character sheet's own tabs become a side rail */
 @media(max-width:700px){
 #v .sh{grid-template-columns:minmax(0,1fr)}
-#v .nwtabs,#v .nwtabs-l{flex-wrap:wrap}
-#v .nwtabs .b,#v .nwtabs-l .b{flex:1 1 40%}
-#main #ui-tabs{position:fixed;left:0;top:50%;transform:translateY(-50%);flex-direction:column;margin:0;gap:4px;width:38px;z-index:90}
-#ui-tabs .b{writing-mode:vertical-rl;flex:none;width:38px;min-height:84px;padding:6px 0;justify-content:center;border-radius:0 8px 8px 0}
-body #main{padding-left:44px;contain:none} /* contain made the fixed rail position against main */
+body #main{contain:none}
+body #v{contain:none;backdrop-filter:none}
+body:has(#v:not(.hid)) #main{padding-left:44px} /* any of these would pin the rail to the sheet, not the screen */
+#ui-tabs{flex-wrap:wrap}#ui-tabs .b{flex:1 1 40%}
+#v .nwtabs,#v .nwtabs-l{position:fixed;left:0;top:50%;transform:translateY(-50%);flex-direction:column;flex-wrap:nowrap;gap:4px;width:38px;margin:0;padding:0;overflow:visible;z-index:90}
+#v .nwtabs .b,#v .nwtabs-l .b{writing-mode:vertical-rl;flex:none;width:38px;min-width:0;min-height:84px;padding:6px 0;justify-content:center;border-radius:0 8px 8px 0}
 }
