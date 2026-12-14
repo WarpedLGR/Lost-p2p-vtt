@@ -19,3 +19,13 @@ body[data-tab=lib] #main .play-layout{grid-template-columns:repeat(2,minmax(0,1f
 .ini.foe span{font-style:italic}
 .nwtabs-l{flex-wrap:nowrap;overflow-x:auto}
 .nwtabs-l .b{flex:1 0 auto;min-height:44px}
+/* sheet columns may shrink: the no-wrap tab row was forcing them wider than a phone */
+#v .sh>*{min-width:0}
+@media(max-width:700px){
+#v .sh{grid-template-columns:minmax(0,1fr)}
+#v .nwtabs,#v .nwtabs-l{flex-wrap:wrap}
+#v .nwtabs .b,#v .nwtabs-l .b{flex:1 1 40%}
+#main #ui-tabs{position:fixed;left:0;top:50%;transform:translateY(-50%);flex-direction:column;margin:0;gap:4px;width:38px;z-index:90}
+#ui-tabs .b{writing-mode:vertical-rl;flex:none;width:38px;min-height:84px;padding:6px 0;justify-content:center;border-radius:0 8px 8px 0}
+body #main{padding-left:44px;contain:none} /* contain made the fixed rail position against main */
+}
