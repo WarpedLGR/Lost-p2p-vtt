@@ -1416,7 +1416,7 @@ const TG = [
     `<h3>IMPLANTS · 4 SLOTS</h3><div class="imps">${[0, 1, 2, 3]
       .map((i) => {
         const m = (c.imps || [])[i] || {};
-        return `<div class="ab"><div class="im" style="max-width:none">${m.img ? `<img src="${esc(m.img)}" alt="">` : `<span>SLOT ${i + 1}</span>`}${admin ? `<label class="b s" style="position:absolute;bottom:4px;right:4px;margin:0;cursor:pointer">IMG<input type="file" accept="image/*" data-imp="${i}" hidden></label>` : ""}</div>${admin ? `<input data-ip="${i}" data-k="n" value="${esc(m.n || "")}" placeholder="Implant name" style="margin-top:4px"><textarea data-ip="${i}" data-k="d" rows="5" placeholder="Description…" style="margin-top:4px">${esc(m.d || "")}</textarea>` : `<b class="o" style="display:block;margin-top:4px">${esc(m.n || "—")}</b><div class="mt">${esc(m.d || "")}</div>`}</div>`;
+        return `<div class="ab"><div class="mt">SLOT ${i + 1}</div>${admin ? `<input data-ip="${i}" data-k="n" value="${esc(m.n || "")}" placeholder="Implant name" style="margin-top:4px"><textarea data-ip="${i}" data-k="d" rows="5" placeholder="Description…" style="margin-top:4px">${esc(m.d || "")}</textarea>` : `<b class="o" style="display:block;margin-top:4px">${esc(m.n || "—")}</b><div class="mt">${esc(m.d || "")}</div>`}</div>`;
       })
       .join("")}</div>`,
   ovw = (c) =>
