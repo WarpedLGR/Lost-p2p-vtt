@@ -2,18 +2,20 @@
 #ui-tabs .b{flex:1 0 auto;min-height:44px}
 #ui-tabs .b.on{box-shadow:inset 0 -4px 0 currentColor}
 #ui-players{margin:6px 0}
-#ui-players[hidden],body.nw #ui-tabs{display:none}
+#ui-players[hidden]{display:none}
 #ui-players summary{cursor:pointer;justify-content:flex-start;min-height:36px}
 #ui-players .pd .row{margin:4px 0}
-body:not(.nw)[data-tab=main] :is(#adm,#ib,#enemy-sidebar,#library-sidebar),
-body:not(.nw)[data-tab=combat] :is(#workspace,#library-sidebar),
-body:not(.nw)[data-tab=lib] :is(#adm,#ib,#lt,#workspace,#shared-initiative,#roll-panel),
-body:not(.nw)[data-tab=session] :is(#ib,#lt,#workspace,#shared-initiative,#roll-panel,#enemy-sidebar,#library-sidebar){display:none!important}
-body:not(.nw) .play-layout{grid-template-columns:minmax(0,1fr)}
+body[data-tab=main] :is(#adm,#ib,#enemy-sidebar,#library-sidebar),
+body[data-tab=combat] :is(#workspace,#library-sidebar),
+body[data-tab=lib] :is(#adm,#ib,#lt,#workspace,#shared-initiative,#roll-panel),
+body[data-tab=session] :is(#ib,#lt,#workspace,#shared-initiative,#roll-panel,#enemy-sidebar,#library-sidebar){display:none!important}
+body .play-layout{grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){
-body:not(.nw)[data-tab=combat] .play-layout{grid-template-columns:320px minmax(0,1fr)}
-body:not(.nw)[data-tab=lib] .play-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body[data-tab=combat] .play-layout{grid-template-columns:320px minmax(0,1fr)}
+body[data-tab=lib] .play-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ini.now{outline:2px solid currentColor;font-weight:700}
 .ini.next{border-left:4px dashed currentColor}
 .ini.done{opacity:.65}
 .ini.foe span{font-style:italic}
+.nwtabs-l{flex-wrap:nowrap;overflow-x:auto}
+.nwtabs-l .b{flex:1 0 auto;min-height:44px}

@@ -6,6 +6,7 @@
   nav.setAttribute("aria-label", "Sections");
   const show = (t) => {
     document.body.dataset.tab = t;
+    document.body.classList.toggle("nw-panels", t === "combat" || t === "lib"); // keep sidebars visible beside an open NIGHTWAY sheet
     nav.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-pressed", b.dataset.t === t); });
   };
   [["main", "◉ MAIN"], ["combat", "⚔︎ COMBAT"], ["lib", "▤ LIBRARIES"], ["session", "✎ SESSION"]].forEach(([t, label]) => {
@@ -29,7 +30,10 @@
   }
   const button = (text, onclick) => el("button", { type: "button", className: "b s rd", textContent: text, onclick });
   let last = "";
+  const labels = { main: ["◉ MAIN", "◉ PRINCIPAL"], combat: ["⚔︎ COMBAT", "⚔︎ COMBATE"], lib: ["▤ LIBRARIES", "▤ BIBLIOTECAS"], session: ["✎ SESSION", "✎ SESSÃO"] };
   setInterval(() => {
+    const nw = document.body.classList.contains("nw") ? 1 : 0;
+    nav.querySelectorAll("button").forEach((b) => { const l = labels[b.dataset.t][nw]; if (b.textContent !== l) b.textContent = l; });
     const host = !!lostHost && !!admin;
     nav.querySelectorAll('[data-t="lib"],[data-t="session"]').forEach((b) => (b.hidden = !admin));
     panel.hidden = !host;
