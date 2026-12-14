@@ -856,7 +856,8 @@ function renderPublicInitiative() {
       const dice = Array.isArray(o.d) ? o.d.map((v) => Number(v) || 0) : [];
       const bonus = Number(o.b) || 0;
       const active = !!BT.on && i === Number(BT.i);
-      return `<div class="ini${active ? " now" : ""}"><b>${Number(o.t) || 0}</b><span>${active ? "► " : ""}${i + 1}. ${esc(o.n || "Combatant")}${o.id ? (o.p ? " <small>(acts first)</small>" : "") : " <small>(enemy)</small>"}</span><small>${dice.length ? "[" + dice.join("+") + "]" : ""}${bonus ? sg(bonus) : ""}</small></div>`;
+      const phase = !BT.on ? "" : active ? " now" : i === (Number(BT.i) + 1) % order.length ? " next" : i < Number(BT.i) ? " done" : "";
+      return `<div class="ini${phase}${o.id ? "" : " foe"}"><b>${Number(o.t) || 0}</b><span>${active ? "► " : ""}${i + 1}. ${esc(o.n || "Combatant")}${o.id ? (o.p ? " <small>(acts first)</small>" : "") : " <small>(enemy)</small>"}</span><small>${dice.length ? "[" + dice.join("+") + "]" : ""}${bonus ? sg(bonus) : ""}</small></div>`;
     })
     .join("");
   el.innerHTML = `<div class="tb"><span>⚔︎ SHARED INITIATIVE</span><span class="chip">${BT.on ? `ROUND ${Number(BT.round) || 1}` : "ROLL COMPLETE"}</span></div><div class="pd"><div class="mt">${BT.on ? `Current turn: <b>${esc(current?.n || "—")}</b> · Turn ${Number(BT.i) + 1}/${order.length}` : "Latest initiative results · visible to all players"}</div><h3>INITIATIVE ORDER</h3>${rows}</div>`;
