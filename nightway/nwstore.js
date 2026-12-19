@@ -1,12 +1,13 @@
-/* Loads BEFORE app.js. In NIGHTWAY mode every campaign key is stored under an "nw_" prefix,
+/* Loads BEFORE app.js. In NIGHTWAY ("nw_") and DELTATWIST ("dt_") every campaign key is stored under a prefix,
    so Nightway characters/libraries/enemies/etc. never mix with LOST data. */
 (() => {
   let m = "lost";
   try { m = localStorage.getItem("lost_mode") || "lost"; } catch (e) {}
-  if (m !== "nightway") return;
+  const pre = { nightway: "nw_", deltatwist: "dt_" }[m];
+  if (!pre) return;
   const real = localStorage,
     P = /^(lost_chars_v4|lost_libraries|lost_active_library|lost_enemies|lost_battle|lost_loot|lost_pend|lost_workspace_view|lost_hidden_scene_characters|lost_main_party_migrated|lost_prejoin_backup|lost_p2p_players)$/,
-    mk = (k) => (P.test(k) ? "nw_" + k : k);
+    mk = (k) => (P.test(k) ? pre + k : k);
   const px = new Proxy(real, {
     get(t, k) {
       if (typeof k !== "string") return undefined;

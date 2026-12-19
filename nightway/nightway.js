@@ -77,7 +77,7 @@ const NW = (() => {
   // HP: base 6, +2 per TRIPAS. Min 1.
   const hp = (c, m) => Math.max(1, 6 + 2 * eff0(base(c, "TRIPAS"), 0) + (m?.hpmax || 0));
   // Stamina: base 3, +1 per STAMINA point. Min 1.
-  const sta = (c, m) => Math.max(1, 3 + eff0(base(c, "STAMINA"), 0) + (m?.sanmax || 0));
+  const sta = (c, m) => Math.max(1, 3 + eff0(base(c, dtOn() ? "RESISTANCE" : "STAMINA"), 0) + (m?.sanmax || 0));
   // Inventory slots: base 2 + CARNE
   const slots = (c) => {
     init(c);
@@ -137,7 +137,7 @@ const NW = (() => {
     return `<div class="nw-vitals"><div class="lb"><span>STAMINA</span><span>${v}/${m} STA</span></div><div class="nw-sta" title="${v}/${m} STA">${h}</div></div>`;
   }
   function bar(v, m, k) {
-    if (dtOn()) return "";
+    if (dtOn() && k === "hp") return "";
     if (k === "hp") return heartsHtml(v, m);
     if (k === "sn" || k === "san") return notchesHtml(v, m);
     // fallback
@@ -230,7 +230,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
         const b = base(c, k);
         return `<div class="nwstat"><div class="nwsn"><b>${k}</b></div><div class="nwsc">${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="-1" aria-label="Decrease ${k}">−</button>` : ""}<span class="nwv">${b}</span>${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="1" aria-label="Increase ${k}">+</button>` : ""}<button class="b s" data-a="nw" data-op="roll" data-k="${k}">ROLL · ${lbl(eff(c, k))}</button></div></div>`;
       }).join("");
-      const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><div class="row"><button class="b s" data-a="nwexpchar">EXPORT</button>${admin ? `<button class="b s" data-a="edit">EDIT</button>` : ""}<button class="b s" data-a="close">CLOSE</button></div></div><div class="pd">${fld("Name", "name", c.name)}<div class="dtf"><label>Kind</label>${kind}</div>${fld("Age", "nw.info.age", i.age)}${fld("Gift", "nw.info.gift", i.gift, 'placeholder="Describe the ability"')}<div class="nwhead">STATS</div>${st}</div>`;
+      const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><div class="row"><button class="b s" data-a="nwexpchar">EXPORT</button>${admin ? `<button class="b s" data-a="edit">EDIT</button>` : ""}<button class="b s" data-a="close">CLOSE</button></div></div><div class="pd">${fld("Name", "name", c.name)}<div class="dtf"><label>Kind</label>${kind}</div>${fld("Age", "nw.info.age", i.age)}${fld("Gift", "nw.info.gift", i.gift, 'placeholder="Describe the ability"')}<div class="nwhead">STAMINA</div><div class="nwstat"><div class="nwsc">${ed || lostUser ? `<button class="b s" data-a="nw" data-op="sta" data-d="-1" aria-label="Decrease stamina">−</button>` : ""}<span class="nwv">${c.san[0]}/${c.san[1]}</span>${ed || lostUser ? `<button class="b s" data-a="nw" data-op="sta" data-d="1" aria-label="Increase stamina">+</button>` : ""}</div>${notchesHtml(c.san[0], c.san[1])}</div><div class="nwhead">STATS</div>${st}</div>`;
       const el = $("#v");
       el._h = null; setH(el, html); el.classList.remove("hid"); a11y(el);
       document.body.classList.add("full");
@@ -296,6 +296,7 @@ ${stats(c)}`
     switch (d.op) {
       case "st": return e((w) => (w.st[d.k] = cl(base({ nw: w }, d.k) + +d.d, MIN, MAX)));
       case "roll": return doRoll(c, d.k);
+      case "sta": return lostUser ? lostAdjustVital(c.id, "san", +d.d) : e((w, n) => (n.san[0] = cl(n.san[0] + +d.d, 0, n.san[1])));
       case "hit": { const x = c.nw.weapons[+d.i]; return doRoll(c, x.stat || "CARNE", "Acerto · " + (x.n || "Arma")); }
       case "dmg": { const x = c.nw.weapons[+d.i], r = R(x.f); return show(c.name, "Dano · " + (x.n || "Arma"), r, mDmg(c) ? [["equip.", mDmg(c)]] : []); }
       case "skill": {
