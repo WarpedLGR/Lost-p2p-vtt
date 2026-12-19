@@ -19,3 +19,19 @@ body.dt .ini.now{background:#fff!important;color:#000!important}
 body.dt #dt-team[hidden]{display:none}
 #dt-team{display:none}body.dt #dt-team{display:block}
 body.dt .nwsc .b{width:auto!important;white-space:nowrap;padding:0 10px!important}
+
+/* softer: lighter weight, off-white text, thin grey borders, no glare */
+body.dt,body.dt *{font-weight:400!important}
+body.dt{color:#d6d6d6}
+body.dt .w,body.dt .tb,body.dt .nwstat,body.dt input,body.dt select,body.dt textarea,body.dt .b,body.dt .dttp{border-width:2px!important;border-color:#9a9a9a!important;color:#d6d6d6!important}
+body.dt .w{box-shadow:4px 4px 0 #2a2a2a!important}
+body.dt .b{box-shadow:none!important}
+body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:#cfcfcf!important;color:#000!important}
+body.dt h1,body.dt .tb,body.dt .nwhead,body.dt .b,body.dt h3{font-size:9px!important}
+body.dt .nwsn b,body.dt .nm{font:20px VT323,monospace!important;letter-spacing:1px}
+body.dt .nwv{font-size:12px!important}
+body.dt .nwsc{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+body.dt .nw-notch{border-radius:0!important;border:2px solid #9a9a9a!important;background:#000!important}
+body.dt .nw-notch.on{background:#d6d6d6!important}
+body.dt .dttp i{background:#d6d6d6}
+body.dt [class*="notch"]{outline:0!important;box-shadow:none!important;border-color:#9a9a9a!important}

@@ -702,7 +702,7 @@ function lostVitalsControls(c, compact = false) {
   const isNw = NWon() || document.body.classList.contains("nw");
   const groups = isNw
     ? [
-        ["hp", "HP"],
+        ...(document.body.classList.contains("dt") ? [] : [["hp", "HP"]]),
         ["san", "STA"],
       ]
     : [
