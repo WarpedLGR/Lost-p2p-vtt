@@ -702,8 +702,7 @@ function lostVitalsControls(c, compact = false) {
   const isNw = NWon() || document.body.classList.contains("nw");
   const groups = isNw
     ? [
-        ...(document.body.classList.contains("dt") ? [] : [["hp", "HP"]]),
-        ["san", "STA"],
+        ...(document.body.classList.contains("dt") ? [["hp", "HP"]] : [["hp", "HP"], ["san", "STA"]]),
       ]
     : [
         ["hp", "HP"],
@@ -719,7 +718,7 @@ const card = (r) => {
     where = r.libraryId
       ? `<span class="chip">${esc(LIBS.find((x) => x.id == r.libraryId)?.name || "LIBRARY")}</span>`
       : "";
-  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"><div class="tb"><span class="row" style="gap:4px">${c.mirror ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${sb(c)}</span><span class="row">${where}${NWon() ? "" : `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>`}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${NWon() ? "" : `<span class="chip">REGEN ${c.regen}/TR</span>`}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${fxc(c)}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
+  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"${/^#[0-9a-f]{6}$/i.test(c.color || "") ? ` style="--dt-c:${c.color}"` : ""}><div class="tb"><span class="row" style="gap:4px">${c.mirror ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${sb(c)}</span><span class="row">${where}${NWon() ? "" : `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>`}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${NWon() ? "" : `<span class="chip">REGEN ${c.regen}/TR</span>`}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${fxc(c)}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
 };
 function workspaceTools() {
   const isLibraryScene =

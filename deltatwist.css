@@ -1,5 +1,6 @@
 /* DELTATWIST: pure black and white, square boxes, pixel look. Scoped to body.dt. */
-body.dt,body.dt *{border-radius:0!important;text-shadow:none!important;background-image:none!important;filter:none!important}
+body.dt,body.dt *{border-radius:0!important;text-shadow:none!important}
+body.dt :not(.im):not(.im *):not(img){background-image:none!important}
 body.dt{background:#000!important;color:#fff;font-family:VT323,monospace;font-size:19px}
 body.dt h1,body.dt .tb,body.dt .nwhead,body.dt .b,body.dt h3{font-family:"Press Start 2P",monospace!important;font-size:11px;letter-spacing:0}
 body.dt .w,body.dt .tb,body.dt .pd,body.dt header,body.dt .card,body.dt .nwstat,body.dt input,body.dt select,body.dt textarea{background:#000!important;color:#fff!important;border:3px solid #fff!important;box-shadow:none!important}
@@ -35,3 +36,9 @@ body.dt .nw-notch{border-radius:0!important;border:2px solid #9a9a9a!important;b
 body.dt .nw-notch.on{background:#d6d6d6!important}
 body.dt .dttp i{background:#d6d6d6}
 body.dt [class*="notch"]{outline:0!important;box-shadow:none!important;border-color:#9a9a9a!important}
+
+body.dt [data-k="san"],body.dt #ds{display:none!important}
+body.dt .card[style*="--dt-c"]{border-color:var(--dt-c)!important;box-shadow:4px 4px 0 var(--dt-c)!important}
+body.dt .card[style*="--dt-c"] .tb{color:var(--dt-c)!important}
+body.dt .dtsw{display:inline-block;width:32px;height:20px;border:2px solid #9a9a9a}
+body.dt input[type=color]{width:64px;height:34px;padding:2px}
