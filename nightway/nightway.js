@@ -14,7 +14,10 @@ const NW = (() => {
   const KEY = "lost_mode", CK = "nw_crt";
   let mode = "lost", crt = "on";
   try { mode = localStorage.getItem(KEY) || "lost"; crt = ({ "1": "on", "0": "off" })[localStorage.getItem(CK)] || localStorage.getItem(CK) || "on"; } catch (e) {}
-  const on = () => mode === "nightway";
+  const dtOn = () => mode === "deltatwist";
+  const on = () => mode === "nightway" || dtOn();
+  const NAME = { lost: "LOST", nightway: "NIGHTWAY", deltatwist: "DELTATWIST" };
+  const dtKeys = (c) => ["INTELLIGENCE", "CHARISMA", "STRENGTH", "AGILITY", "RESISTANCE", (c.nw?.info?.kind || "Human") === "Human" ? "DETERMINATION" : "MAGIC"];
   const eff0 = (b, g) => cl((b || 0) + (g || 0), MIN, MAX);
   const base = (c, k) => {
     const v = c.nw?.st?.[k];
@@ -29,6 +32,7 @@ const NW = (() => {
     // Ensure every stat defaults to 0 when first created
     K.forEach((k) => { if (w.st[k] === undefined || w.st[k] === null) w.st[k] = BASE_STAT; });
     w.info ??= {};
+    if (dtOn()) { w.info.kind ??= "Human"; dtKeys(n).forEach((k) => { if (w.st[k] == null) w.st[k] = BASE_STAT; }); }
     w.pool ??= POOL;
     // slots are formula-driven (2 + CARNE); keep a stored value only as optional override cache
     w.slots ??= null;
@@ -83,14 +87,14 @@ const NW = (() => {
     return Math.max(1, fromCarne);
   };
   const dice = (p) => (p >= 1 ? { n: p, best: true } : { n: 2 - p, best: false });
-  const lbl = (p) => { const x = dice(p); return x.n === 1 ? "1d20" : `${x.n}d20 ${x.best ? "▲ melhor" : "▼ pior"}`; };
+  const lbl = (p) => { const x = dice(p); return x.n === 1 ? "1d20" : `${x.n}d20 ${x.best ? (dtOn() ? "▲ best" : "▲ melhor") : (dtOn() ? "▼ worst" : "▼ pior")}`; };
   function rollK(c, k) {
     const p = eff(c, k), { n, best } = dice(p);
     const d = Array.from({ length: n }, () => randomInt(20) + 1);
     const kept = best ? Math.max(...d) : Math.min(...d), sum = d.reduce((a, x) => a + x, 0);
     return { p, n, best, d, kept, sum };
   }
-  function ini(c) { const r = rollK(c, "SANGUE"); return { t: r.kept, d: r.d, b: 0 }; }
+  function ini(c) { const r = rollK(c, dtOn() ? "AGILITY" : "SANGUE"); return { t: r.kept, d: r.d, b: 0 }; }
   function doRoll(c, k, title, extra = []) {
     const r = rollK(c, k), drop = r.sum - r.kept, e = [...extra];
     if (drop) e.push(["dados descartados", -drop]);
@@ -133,6 +137,7 @@ const NW = (() => {
     return `<div class="nw-vitals"><div class="lb"><span>STAMINA</span><span>${v}/${m} STA</span></div><div class="nw-sta" title="${v}/${m} STA">${h}</div></div>`;
   }
   function bar(v, m, k) {
+    if (dtOn()) return "";
     if (k === "hp") return heartsHtml(v, m);
     if (k === "sn" || k === "san") return notchesHtml(v, m);
     // fallback
@@ -206,7 +211,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
     const bar = el.querySelector(".tb .row");
     if (bar) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "b s"; b.textContent = "☰ PAINÉIS";
+      b.type = "button"; b.className = "b s"; b.textContent = dtOn() ? "☰ PANELS" : "☰ PAINÉIS";
       const sync = () => b.setAttribute("aria-pressed", document.body.classList.contains("nw-panels"));
       b.onclick = () => { document.body.classList.toggle("nw-panels"); sync(); };
       sync(); bar.prepend(b);
@@ -215,8 +220,25 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
     el.style.setProperty("--nw-top", (h && /sticky|fixed/.test(getComputedStyle(h).position) ? h.offsetHeight : 0) + "px");
   }
 
+  function dtView(c) {
+    try {
+      init(c);
+      const i = c.nw.info, ed = canEdit();
+      const fld = (label, path, v, extra = "") => `<div class="dtf"><label>${label}</label>${ed ? `<input data-nw="${path}" value="${esc(v ?? "")}" ${extra}>` : `<span>${esc(v || "—")}</span>`}</div>`;
+      const kind = ed ? `<select data-nw="nw.info.kind">${["Human", "Monster", "Darkner"].map((k) => `<option ${i.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select>` : `<span>${esc(i.kind)}</span>`;
+      const st = dtKeys(c).map((k) => {
+        const b = base(c, k);
+        return `<div class="nwstat"><div class="nwsn"><b>${k}</b></div><div class="nwsc">${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="-1" aria-label="Decrease ${k}">−</button>` : ""}<span class="nwv">${b}</span>${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="1" aria-label="Increase ${k}">+</button>` : ""}<button class="b s" data-a="nw" data-op="roll" data-k="${k}">ROLL · ${lbl(eff(c, k))}</button></div></div>`;
+      }).join("");
+      const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><div class="row"><button class="b s" data-a="nwexpchar">EXPORT</button>${admin ? `<button class="b s" data-a="edit">EDIT</button>` : ""}<button class="b s" data-a="close">CLOSE</button></div></div><div class="pd">${fld("Name", "name", c.name)}<div class="dtf"><label>Kind</label>${kind}</div>${fld("Age", "nw.info.age", i.age)}${fld("Gift", "nw.info.gift", i.gift, 'placeholder="Describe the ability"')}<div class="nwhead">STATS</div>${st}</div>`;
+      const el = $("#v");
+      el._h = null; setH(el, html); el.classList.remove("hid"); a11y(el);
+      document.body.classList.add("full");
+    } catch (err) { console.error("Deltatwist view error", err); }
+  }
   function view(c) {
     if (!c) return;
+    if (dtOn()) return dtView(c);
     try {
       init(c);
       if (typeof mth === "function") mth(c);
@@ -343,23 +365,24 @@ ${stats(c)}`
     location.hash = n.id;
     view(n);
   }
-  const saved = () => { try { return localStorage.getItem(KEY) === "nightway" ? "nightway" : "lost"; } catch (e) { return "lost"; } };
+  const saved = () => { try { const m = localStorage.getItem(KEY); return m === "nightway" || m === "deltatwist" ? m : "lost"; } catch (e) { return "lost"; } };
   const CRTS = ["on", "warp", "off"];
   function setMode(m, silent, persist) {
-    mode = m === "nightway" ? "nightway" : "lost";
+    mode = m === "nightway" || m === "deltatwist" ? m : "lost";
     if (persist) try { localStorage.setItem(KEY, mode); } catch (e) {}
     const b = document.body;
     b.classList.toggle("nw", on());
-    document.documentElement.lang = on() ? "pt-BR" : "en";
-    b.classList.toggle("nw-crt", on() && crt !== "off");
-    b.classList.toggle("nw-warp", on() && crt === "warp");
+    document.documentElement.lang = mode === "nightway" ? "pt-BR" : "en";
+    b.classList.toggle("dt", dtOn());
+    b.classList.toggle("nw-crt", mode === "nightway" && crt !== "off");
+    b.classList.toggle("nw-warp", mode === "nightway" && crt === "warp");
     const mb = $("#nwbtn"), cb = $("#nwcrtbtn");
     const ib = $("#nwimpbtn"); if (ib) ib.classList.toggle("hid", !on());
-    if (mb) mb.textContent = "MODE: " + (on() ? "NIGHTWAY" : "LOST");
-    if (cb) { cb.classList.toggle("hid", !on()); cb.textContent = "CRT: " + crt.toUpperCase(); }
+    if (mb) mb.textContent = "MODE: " + NAME[mode];
+    if (cb) { cb.classList.toggle("hid", mode !== "nightway"); cb.textContent = "CRT: " + crt.toUpperCase(); }
     document.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x.dataset.m === mode));
-    document.title = on() ? "NIGHTWAY" : "L.O.S.T.";
-    const h1 = $("h1"); if (h1) h1.textContent = on() ? "☾ NIGHTWAY" : "◉ L.O.S.T.";
+    document.title = mode === "lost" ? "L.O.S.T." : NAME[mode];
+    const h1 = $("h1"); if (h1) h1.textContent = ({ lost: "◉ L.O.S.T.", nightway: "☾ NIGHTWAY", deltatwist: "◆ DELTATWIST" })[mode];
     // Author panel labels: SAN → STA in Nightway
     const sanWord = on() ? "STA" : "SAN";
     document.querySelectorAll('[data-a="max"][data-k="san"]').forEach((el) => { el.textContent = "MAX " + sanWord; });
@@ -375,7 +398,7 @@ ${stats(c)}`
     lostResetSessionMemory(); render();
   }
   function checkImport(p) {
-    const m = Array.isArray(p) ? "lost" : p?.mode === "nightway" ? "nightway" : "lost";
+    const m = Array.isArray(p) ? "lost" : ["nightway", "deltatwist"].includes(p?.mode) ? p.mode : "lost";
     if (m !== mode) throw new Error(`This save is a ${m.toUpperCase()} session. Pick ${m.toUpperCase()} on the start screen first.`);
   }
   function boot() {
@@ -406,5 +429,5 @@ ${stats(c)}`
     setMode(mode, true);
     if (on()) { C.forEach(mth); render(); }
   }
-  return { on, setMode, mods, hp, sta, slots, ini, view, restore, checkImport, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
+  return { mode: () => mode, on, setMode, mods, hp, sta, slots, ini, view, restore, checkImport, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
 })();
