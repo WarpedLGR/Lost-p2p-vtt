@@ -868,6 +868,7 @@ function render() {
   sel = C.find((x) => x.id == lostHashId())?.id;
   C.sort((a, b) => (a.order || 0) - (b.order || 0));
   document.body.classList.toggle("in-battle", !!BT.on);
+  if (typeof DT !== "undefined") DT.render();
   const rdBadge = $("#rd-badge");
   const hasInitiative = Array.isArray(BT.order) && BT.order.length > 0;
   rdBadge.classList.toggle("hid", !BT.on && !hasInitiative);
@@ -2007,6 +2008,7 @@ const XP = {
       if (!BT.on) return;
       ping("action");
       BT.n++;
+      if (typeof DT !== "undefined") DT.turn();
       if (++BT.i >= BT.order.length) {
         BT.i = 0;
         BT.round++;
@@ -2085,7 +2087,7 @@ const XP = {
     exp: () => {
       const pack = {
         format: "L.O.S.T. session save",
-        mode: NWon() ? "nightway" : "lost",
+        mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
         version: 3,
         exportedAt: new Date().toISOString(),
         note: "Host-side full campaign. Players never keep this after leaving a session.",
@@ -2537,7 +2539,8 @@ function lostCampaignState() {
     pendingInventory: PEND,
     workspace: WORKSPACE,
     activeLibrary,
-    mode: NWon() ? "nightway" : "lost",
+    dt: typeof DT !== "undefined" ? DT.get() : null,
+    mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
   };
 }
 // Lean live session payload for connected players (no private libraries, no offline persistence).
@@ -2567,9 +2570,10 @@ function lostSessionState() {
     libraries: libs,
     enemies: EN,
     battle: BT,
+    dt: typeof DT !== "undefined" ? DT.get() : null,
     loot: { basica: [], diferenciada: [], unica: [], eclipse: [] }, // loot tables stay host-side
     pendingInventory: [],
-    mode: NWon() ? "nightway" : "lost",
+    mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
   };
 }
 function lostApplyCampaignState(state, asSession = false) {
@@ -2597,6 +2601,7 @@ function lostApplyCampaignState(state, asSession = false) {
   }
   EN = normalizeEnemies(state.enemies || []);
   BT = state.battle || { on: 0, round: 1, i: 0, n: 0, order: [] };
+  if (state.dt && typeof DT !== "undefined") DT.set(state.dt);
   if (!Array.isArray(BT.order)) BT.order = [];
   LOOT = { basica: [], diferenciada: [], unica: [], eclipse: [], ...(state.loot || {}) };
   PEND = Array.isArray(state.pendingInventory) ? state.pendingInventory : [];
