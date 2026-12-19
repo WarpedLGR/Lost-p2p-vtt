@@ -735,7 +735,7 @@ function workspaceTools() {
   const sceneLabel = isLibraryScene
     ? `LIBRARY SCENE · ${esc(library?.name || "Library")} · DISPLAY ONLY`
     : `${sceneChars().length}/9 characters currently active`;
-  return `<span class="mt">${sceneLabel}</span>${activeLibrary ? `<button class="b s am" data-a="togglelibraryscene">${isLibraryScene ? "HIDE LIBRARY SCENE" : "OPEN LIBRARY AS SCENE"}</button>` : ""}${isLibraryScene ? '<button class="b s" data-a="workspace">RETURN TO MAIN SCENE</button>' : ""}${hiddenCount ? `<button class="b s am" data-a="showhidden">SHOW HIDDEN (${hiddenCount})</button>` : ""}${!isLibraryScene && !admin && playerCharId ? (assigned ? `<span class="chip o">${assignedCharacterId ? "LOCKED TO" : "DEFAULT CHARACTER"} · ${esc(assignedName)}</span><button class="b s am" data-a="mycharacter">OPEN MY CHARACTER</button>` : '<span class="chip pz">DEFAULT / ASSIGNED CHARACTER NOT FOUND</span>') : ""}${!isLibraryScene && !admin && !assignedCharacterId && !playerCharId ? '<span class="chip pz">NO DEFAULT CHARACTER · ASK THE AUTHOR TO ADD A CHARACTER NAMED DUMMY</span>' : ""}${!isLibraryScene && admin ? '<button class="b s am" data-a="new">+ NEW CHARACTER</button>' : ""}`;
+  return `<span class="mt">${sceneLabel}</span>${admin && !NWon() ? `<button class="b s am" data-a="lostimpchar">⇪ IMPORT CHARACTER</button>` : ""}${activeLibrary ? `<button class="b s am" data-a="togglelibraryscene">${isLibraryScene ? "HIDE LIBRARY SCENE" : "OPEN LIBRARY AS SCENE"}</button>` : ""}${isLibraryScene ? '<button class="b s" data-a="workspace">RETURN TO MAIN SCENE</button>' : ""}${hiddenCount ? `<button class="b s am" data-a="showhidden">SHOW HIDDEN (${hiddenCount})</button>` : ""}${!isLibraryScene && !admin && playerCharId ? (assigned ? `<span class="chip o">${assignedCharacterId ? "LOCKED TO" : "DEFAULT CHARACTER"} · ${esc(assignedName)}</span><button class="b s am" data-a="mycharacter">OPEN MY CHARACTER</button>` : '<span class="chip pz">DEFAULT / ASSIGNED CHARACTER NOT FOUND</span>') : ""}${!isLibraryScene && !admin && !assignedCharacterId && !playerCharId ? '<span class="chip pz">NO DEFAULT CHARACTER · ASK THE AUTHOR TO ADD A CHARACTER NAMED DUMMY</span>' : ""}${!isLibraryScene && admin ? '<button class="b s am" data-a="new">+ NEW CHARACTER</button>' : ""}`;
 }
 function libraryIsPrivate(id) {
   return lostIsPrivateLibraryId(id);
@@ -1603,6 +1603,7 @@ const XP = {
       ed = { ...blank(""), id: "", order: C.length + 1 };
       form();
     },
+    lostimpchar: () => $("#lcf")?.click(),
     newlibchar: () => {
       if (!activeLibrary) return;
       if (NWon()) {
@@ -3764,3 +3765,41 @@ try {
 try {
   lostUpdateAuthLoadStatus();
 } catch (e) {}
+/* Add individual L.O.S.T. characters from a JSON file without touching the current campaign. */
+async function lostImportCharacterFile(file) {
+  let txt = await file.text();
+  if (txt.charCodeAt(0) === 0xfeff) txt = txt.slice(1);
+  const p = JSON.parse(txt);
+  if (p && ["nightway", "deltatwist"].includes(p.mode)) throw new Error("This file is from " + p.mode.toUpperCase() + " mode, not L.O.S.T.");
+  const list = Array.isArray(p) ? p : Array.isArray(p?.characters) ? p.characters : p?.character ? [p.character] : [p];
+  const ok = list.filter((c) => c && typeof c === "object" && !Array.isArray(c) && !c.nw && (c.name || c.mirror));
+  if (!ok.length) throw new Error("No L.O.S.T. character found in this file.");
+  if (ok.length > 1 && !confirm("This file has " + ok.length + " characters. Add all of them to the current campaign?")) return;
+  let last = null;
+  for (const raw of ok) {
+    const n = Object.assign(blank(String(raw.name || "Imported")), J(raw));
+    delete n.libraryId;
+    let id = slug(n.name) || "pj", base = id, k = 2;
+    while (C.some((x) => x.id === id)) id = base + "-" + k++;
+    n.id = id;
+    n.order = C.length + 1;
+    mth(n);
+    put(n);
+    last = n;
+  }
+  render();
+  sel = last.id;
+  location.hash = last.id;
+  view(last);
+}
+document.addEventListener("change", async (ev) => {
+  const t = ev.target;
+  if (t.id !== "lcf") return;
+  try {
+    if (admin && t.files?.[0]) await lostImportCharacterFile(t.files[0]);
+  } catch (x) {
+    alert("Could not import: " + (x instanceof SyntaxError ? "the file is not valid JSON." : x.message || "unsupported file."));
+  } finally {
+    t.value = "";
+  }
+});
