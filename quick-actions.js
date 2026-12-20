@@ -117,6 +117,16 @@
       var cell = wrap.querySelector("th");
       if (cell) return clean(cell.textContent);
     }
+
+    // In the NIGHTWAY author view, the item title is an editable input rather
+    // than visible heading text. Read that value for each individual perícia
+    // (and ability) so Quick Skill never degenerates into a list of "ROLAR".
+    if (button.dataset.a === "nw" &&
+        (button.dataset.op === "pericia" || button.dataset.op === "skill")) {
+      var itemName = wrap.querySelector('input[data-nw$=".n"]');
+      if (itemName && clean(itemName.value)) return clean(itemName.value);
+    }
+
     var heading = wrap.querySelector(".nwsn b,.row > b,b.o,.row b,b");
     return clean(heading && heading.textContent) || clean(button.textContent) || "Roll";
   }
