@@ -27,15 +27,21 @@
   var ownCharacterButton = function () { return $('[data-a="mycharacter"]'); };
 
   function groupsForMode() {
+    var stats = {
+      title: "QUICK STATS",
+      selector: '#v [data-a="rs"],#v [data-a="nw"][data-op="roll"]'
+    };
     if (isDelta()) return [
-      { title: "QUICK DICE", selector: '#v [data-a="nw"][data-op="roll"]' }
+      stats
     ];
     if (isNightway()) return [
+      stats,
       { title: "QUICK ABILITY", selector: '#v [data-a="nw"][data-op="skill"]' },
       { title: "QUICK WEAPON", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' },
       { title: "QUICK SKILL", selector: '#v [data-a="nw"][data-op="pericia"]' }
     ];
     return [
+      stats,
       { title: "QUICK ABILITY", selector: '#v [data-a="ua"]' },
       { title: "QUICK WEAPON", selector: '#v [data-a="rw"]' }
     ];
