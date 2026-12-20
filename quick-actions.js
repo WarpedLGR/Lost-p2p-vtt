@@ -61,7 +61,7 @@
       })
       .map(function (button) {
         var identity = {};
-        ["a", "op", "k", "i"].forEach(function (key) {
+        ["a", "op", "k", "i", "m"].forEach(function (key) {
           if (button.dataset[key] !== undefined) identity[key] = button.dataset[key];
         });
         return {
@@ -76,11 +76,26 @@
   }
 
   function collectAllActions() {
-    // All sheet tabs remain in the DOM; hidden tabs do not need to be opened
-    // just to read their action buttons.
-    return groupsForMode().map(function (group) {
-      return { title: group.title, actions: captureActions(group) };
+    var sheet = $("#v");
+    var activeTabButton = sheet && sheet.querySelector('[data-a="tab"].on');
+    var originalTab = activeTabButton && activeTabButton.dataset.k;
+    var groups = groupsForMode();
+    var collected = [];
+
+    // The character sheet renders only its active tab. Switch synchronously
+    // so each mode-specific action group exists before capturing its buttons.
+    groups.forEach(function (group) {
+      var tabButton = sheet && sheet.querySelector('[data-a="tab"][data-k="' + group.tab + '"]');
+      if (tabButton && !tabButton.classList.contains("on")) tabButton.click();
+      collected.push({ title: group.title, actions: captureActions(group) });
     });
+
+    // Restore the player's previous view without introducing timer delays.
+    if (originalTab) {
+      var restoreButton = sheet && sheet.querySelector('[data-a="tab"][data-k="' + originalTab + '"]');
+      if (restoreButton && !restoreButton.classList.contains("on")) restoreButton.click();
+    }
+    return collected;
   }
 
   function findCurrentAction(action) {
