@@ -130,7 +130,7 @@
       selectTab(action.tab, function () {
         var original = findCurrentAction(action);
         if (!original) {
-          renderPanel();
+          renderPanel(latestGroups);
           return;
         }
         original.click();
@@ -140,7 +140,11 @@
     return button;
   }
 
+  var latestGroups = [];
+
   function renderPanel(groups) {
+    if (groups) latestGroups = groups;
+    groups = latestGroups;
     panel.replaceChildren();
     var mode = isDelta() ? "DELTATWIST" : isNightway() ? "NIGHTWAY" : "LOST";
     var header = document.createElement("div");
