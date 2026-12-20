@@ -75,21 +75,12 @@
       });
   }
 
-  function collectAllActions(done) {
-    var groups = groupsForMode(), result = [], index = 0;
-    function next() {
-      if (index >= groups.length) {
-        selectTab("main", function () { done(result); });
-        return;
-      }
-      var group = groups[index++];
-      selectTab(group.tab, function () {
-        var actions = captureActions(group);
-        result.push({ title: group.title, actions: actions });
-        next();
-      });
-    }
-    next();
+  function collectAllActions() {
+    // All sheet tabs remain in the DOM; hidden tabs do not need to be opened
+    // just to read their action buttons.
+    return groupsForMode().map(function (group) {
+      return { title: group.title, actions: captureActions(group) };
+    });
   }
 
   function findCurrentAction(action) {
@@ -199,8 +190,6 @@
     renderPanel(groups);
     panel.hidden = false;
     quick.setAttribute("aria-expanded", "true");
-    var first = $(".qa-action", panel) || $(".qa-header .b", panel);
-    if (first && first.focus) first.focus({ preventScroll: true });
   }
 
   function closePanel(refocus) {
@@ -210,27 +199,29 @@
   }
 
   function prepareAndShow() {
-    var attempts = 0;
-    function check() {
-      if (isOpen()) {
-        collectAllActions(function (groups) { showPanel(groups); });
-        return;
-      }
-      if (attempts++ < 8) {
-        window.setTimeout(check, 120);
-        return;
-      }
-      showPanel([]);
+    if (isOpen()) {
+      showPanel(collectAllActions());
+      return;
     }
-    window.setTimeout(check, 120);
+
+    // The sheet may be created asynchronously after a player opens their
+    // assigned character. Observe the sheet instead of polling with delays.
+    showPanel([]);
+    var sheet = $("#v");
+    if (!sheet || !window.MutationObserver) return;
+    var observer = new MutationObserver(function () {
+      if (!isOpen()) return;
+      observer.disconnect();
+      renderPanel(collectAllActions());
+    });
+    observer.observe(sheet, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   }
 
   function openPanel() {
-    var mainTab = $( '#ui-tabs [data-t="main"]' );
-    if (mainTab && document.body.dataset.tab !== "main") mainTab.click();
     var mine = ownCharacterButton();
-    // A connected player always opens their assigned character, never the last viewed card.
-    if (mine) mine.click();
+    // Only open the assigned sheet if one is not already open; avoid toggling
+    // an already-open sheet closed on every Quick click.
+    if (!isOpen() && mine) mine.click();
     prepareAndShow();
   }
 
