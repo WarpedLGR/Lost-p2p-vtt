@@ -9,7 +9,7 @@
     document.body.classList.toggle("nw-panels", t === "combat" || t === "lib"); // keep sidebars visible beside an open NIGHTWAY sheet
     nav.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-pressed", b.dataset.t === t); });
   };
-  [["main", "◉ MAIN"], ["combat", "⚔︎ COMBAT"], ["lib", "▤ LIBRARIES"], ["session", "✎ SESSION"]].forEach(([t, label]) => {
+  [["main", "◉ MAIN"], ["combat", "⚔︎ COMBAT"], ["inv", "▣ ITEMS"], ["lib", "▤ LIBRARIES"], ["session", "✎ SESSION"]].forEach(([t, label]) => {
     const b = el("button", { type: "button", className: "b", textContent: label, onclick: () => show(t) });
     b.dataset.t = t;
     nav.append(b);
@@ -30,11 +30,13 @@
   }
   const button = (text, onclick) => el("button", { type: "button", className: "b s rd", textContent: text, onclick });
   let last = "";
-  const labels = { main: ["◉ MAIN", "◉ PRINCIPAL"], combat: ["⚔︎ COMBAT", "⚔︎ COMBATE"], lib: ["▤ LIBRARIES", "▤ BIBLIOTECAS"], session: ["✎ SESSION", "✎ SESSÃO"] };
-  const tickUi = () => {
-    if (document.hidden) return; // nothing to repaint in a background tab
-    const nw = Mode.cfg.lang === "pt-BR" ? 1 : 0; // tab labels follow the mode's language, not just "is it not LOST"
+  const labels = { main: ["◉ MAIN", "◉ PRINCIPAL"], combat: ["⚔︎ COMBAT", "⚔︎ COMBATE"], inv: ["▣ ITEMS", "▣ ITENS"], lib: ["▤ LIBRARIES", "▤ BIBLIOTECAS"], session: ["✎ SESSION", "✎ SESSÃO"] };
+  setInterval(() => {
+    const nw = document.body.classList.contains("nw") ? 1 : 0;
     nav.querySelectorAll("button").forEach((b) => { const l = labels[b.dataset.t][nw]; if (b.textContent !== l) b.textContent = l; });
+    const dt = document.body.classList.contains("dt");
+    nav.querySelectorAll('[data-t="inv"]').forEach((b) => (b.hidden = !dt));
+    if (!dt && document.body.dataset.tab === "inv") show("main");
     const host = !!lostHost && !!admin;
     nav.querySelectorAll('[data-t="lib"],[data-t="session"]').forEach((b) => (b.hidden = !admin));
     panel.hidden = !host;
@@ -53,7 +55,5 @@
     const off = rows.filter((p) => !p.on);
     if (off.length > 1) list.append(button("REMOVE ALL OFFLINE", () => forget(off)));
     if (!rows.length) list.append(el("div", { className: "mt", textContent: "No saved names." }));
-  };
-  setInterval(tickUi, 1500);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) tickUi(); });
+  }, 1000);
 })();

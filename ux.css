@@ -194,21 +194,7 @@ h1{text-shadow:0 0 6px #b400ff88}
   #qr{max-height:60dvh}
 }
 
-/* ---- 11. DELTATWIST backdrop (from deltatwist-grid.patch) ---- */
-/* DELTATWIST backdrop: pure black with two layers of thin red rhombus lines drifting diagonally (parallax).
-   ::before = back layer: smaller tile, darker, slower. ::after = front layer: larger tile, brighter, faster.
-   Each layer is oversized and moved by exactly one tile with a GPU transform, so the loop is seamless. */
-body.dt::before,body.dt::after{content:"";position:fixed;z-index:-1;pointer-events:none;background-repeat:repeat;will-change:transform}
-body.dt::before{
-  inset:-36px -60px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='36' viewBox='0 0 60 36'%3E%3Cpath d='M0 0L60 36M60 0L0 36' stroke='%23d8232c' stroke-opacity='.17' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
-  background-size:60px 36px;animation:dtgridb 16s linear infinite;
-}
-body.dt::after{
-  inset:-48px -80px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='48' viewBox='0 0 80 48'%3E%3Cpath d='M0 0L80 48M80 0L0 48' stroke='%23d8232c' stroke-opacity='.4' stroke-width='2' fill='none'/%3E%3C/svg%3E");
-  background-size:80px 48px;animation:dtgridf 7s linear infinite;
-}
-@keyframes dtgridb{to{transform:translate(60px,36px)}}
-@keyframes dtgridf{to{transform:translate(80px,48px)}}
-@media (prefers-reduced-motion:reduce){body.dt::before,body.dt::after{animation:none}}
+/* ---- 11. ITEMS tab (DELTATWIST) + hidden tabs really hidden ------------------ */
+#ui-tabs .b[hidden]{display:none!important}
+body[data-tab=inv] :is(#adm,#ib,#lt,#workspace,#g,#v,#shared-initiative,#enemy-sidebar,#library-sidebar){display:none!important}
+body:not([data-tab=inv]) #dt-team{display:none!important}

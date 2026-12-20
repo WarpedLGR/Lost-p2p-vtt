@@ -1,44 +1,208 @@
-/* DELTATWIST: pure black and white, square boxes, pixel look. Scoped to body.dt. */
-body.dt,body.dt *{border-radius:0!important;text-shadow:none!important}
+/* ==========================================================================
+   DELTATWIST — pure black / grey / white pixel UI, square boxes, one red accent.
+   Scoped to body.dt. (body.dt is always also body.nw.)  Loaded BEFORE ux.css.
+   Hierarchy:  primary panel = light title strip · secondary panel = outline only
+               primary button = filled · secondary = outline · ghost = dim · danger = red
+               roll buttons = bright border so they stand out from steppers
+               red is reserved for: danger, failures, HP, active turn, COMBAT
+   ========================================================================== */
+
+/* ---- tokens (also replaces the amber/purple vars the base theme leaks in) -- */
+body.dt,body.dt.in-battle{
+  --fg:#e6e6e6;--dim:#a6a6a6;--line:#8c8c8c;--faint:#4a4a4a;--px:#1c1c1c;--red:#d8232c;--redt:#ff5d65;
+  --a:#e6e6e6;--b:#8c8c8c;--d:#4a4a4a;--g:#fff;--k:#000}
+
+/* ---- base ---------------------------------------------------------------- */
+body.dt,body.dt *{border-radius:0!important;text-shadow:none!important;font-weight:400!important}
 body.dt :not(.im):not(.im *):not(img){background-image:none!important}
-body.dt{background:#000!important;color:#fff;font-family:VT323,monospace;font-size:19px}
-body.dt h1,body.dt .tb,body.dt .nwhead,body.dt .b,body.dt h3{font-family:"Press Start 2P",monospace!important;font-size:11px;letter-spacing:0}
-body.dt .w,body.dt .tb,body.dt .pd,body.dt header,body.dt .card,body.dt .nwstat,body.dt input,body.dt select,body.dt textarea{background:#000!important;color:#fff!important;border:3px solid #fff!important;box-shadow:none!important}
-body.dt .w{box-shadow:5px 5px 0 #555!important}
-body.dt .tb,body.dt .pd{border-width:0 0 3px!important}
-body.dt .pd{border:0!important}
-body.dt .b{background:#000!important;color:#fff!important;border:3px solid #fff!important;box-shadow:3px 3px 0 #555!important;min-height:36px}
-body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:#fff!important;color:#000!important}
-body.dt .mt,body.dt .e0{color:#bbb!important}
+body.dt{background:#000!important;color:var(--fg);font:20px/1.25 VT323,monospace;scrollbar-color:var(--line) #000}
+body.dt *{scrollbar-width:thin;scrollbar-color:var(--line) #000}
+body.dt ::selection{background:#fff;color:#000}
+body.dt .crt{display:none}                       /* scanlines fight pixel text; the grid is the backdrop */
 body.dt :focus-visible{outline:3px dashed #fff!important;outline-offset:3px}
+body.dt ::placeholder{color:var(--dim)}
+body.dt .mt,body.dt .e0,body.dt .side-empty{color:var(--dim)!important;font-size:17px}
+body.dt label{font:16px/1.2 VT323,monospace;letter-spacing:1px;color:var(--dim);margin-top:8px}
+body.dt .o{color:#fff}
+
+/* ---- header -------------------------------------------------------------- */
+body.dt header{background:#000!important;border:0!important;border-bottom:3px solid var(--line)!important;box-shadow:none!important}
+body.dt h1{font:14px/1 "Press Start 2P",monospace!important;letter-spacing:2px;color:#fff}
+body.dt.in-battle header{border-bottom-color:var(--red)!important}
+body.dt.in-battle h1::after{content:" ■ COMBAT";font:10px "Press Start 2P",monospace;color:var(--redt);margin-left:12px;letter-spacing:0;vertical-align:middle}
+
+/* ---- panels: primary = light title strip, secondary = outline ------------- */
+body.dt .w{background:#000!important;color:var(--fg)!important;border:2px solid var(--line)!important;box-shadow:4px 4px 0 var(--px)!important;backdrop-filter:none}
+body.dt .tb{background:#000!important;color:var(--fg)!important;border:0!important;border-bottom:2px solid var(--line)!important;
+  font:10px/1.5 "Press Start 2P",monospace!important;letter-spacing:0;padding:8px 10px;min-height:38px}
+body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb{background:var(--fg)!important;color:#000!important}
+body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb .mt{color:#333!important}
+body.dt .pd{background:transparent!important;border:0!important;color:var(--fg)!important;padding:12px}
+body.dt .wi{background:#000!important;border:2px solid var(--faint)!important}
+body.dt h3,body.dt .nwhead{font:10px/1.5 "Press Start 2P",monospace!important;letter-spacing:0;color:var(--dim);
+  border-bottom:2px solid var(--faint);padding:6px 0;margin:16px 0 8px}
+body.dt .nwhead{color:var(--fg);border-bottom-color:var(--line)}
+body.dt :is(.nwslot,.ab,.wb,.sl,.side-enemy,.library-entry,.at,.fx-card,.specialty-info,.class-specialty,.player-lock-row,.nwstat){
+  background:#000!important;border:2px solid var(--faint)!important;color:var(--fg)!important}
+body.dt .sl.e{border-style:dashed!important;color:var(--dim)!important}
+body.dt .library-entry:hover,body.dt .fx-card.active{border-color:#fff!important}
+body.dt :is(td,th){font-size:19px;border-bottom:2px dotted var(--faint)!important;color:var(--fg)}
+body.dt th{color:var(--dim)}
+
+/* ---- buttons: base → ghost → primary → danger → roll → states ------------- */
+body.dt .b{font:19px/1 VT323,monospace!important;letter-spacing:1px;background:#000!important;color:var(--fg)!important;
+  border:2px solid var(--line)!important;box-shadow:3px 3px 0 var(--px)!important;min-height:36px;padding:2px 10px;justify-content:center}
+body.dt .b:where(.s:not(.am):not(.rd):not(.on)){border-color:var(--faint)!important;color:var(--dim)!important;min-height:30px}
+body.dt .b.am{background:var(--fg)!important;color:#000!important;border-color:#fff!important;box-shadow:3px 3px 0 var(--faint)!important}
+body.dt .b.rd{border-color:var(--red)!important;color:var(--redt)!important}
+body.dt .b:is([data-a="rs"],[data-a="rw"],[data-a="nw"][data-op="roll"],[data-a="nw"][data-op="pericia"],[data-a="nw"][data-op="skill"],[data-a="nw"][data-op="hit"],[data-a="nw"][data-op="dmg"]){
+  border-color:#fff!important;color:#fff!important;box-shadow:3px 3px 0 var(--faint)!important}
+body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:var(--fg)!important;color:#000!important;border-color:var(--fg)!important}
+body.dt .b.am:hover{background:#fff!important}
+body.dt .b.rd:hover{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
+body.dt .b:active{transform:translate(2px,2px)!important;box-shadow:1px 1px 0 var(--px)!important;filter:none}
+body.dt .b:disabled{opacity:.4;border-style:dotted!important;box-shadow:none!important;cursor:not-allowed}
+body.dt .nwsc .b{width:auto!important;min-width:44px;padding:0 8px!important;white-space:nowrap;justify-content:center}
+@media(pointer:coarse){body.dt .b{min-height:44px}body.dt .b:where(.s:not(.am):not(.rd):not(.on)){min-height:40px}}
+
+/* ---- fields --------------------------------------------------------------- */
+body.dt :is(input,select,textarea){background:#000!important;color:#fff!important;border:2px solid var(--line)!important;
+  box-shadow:none!important;font:20px/1.2 VT323,monospace!important;padding:4px 8px;min-height:40px}
+body.dt :is(input,select,textarea):focus{border-color:#fff!important}
+body.dt input[type=color]{width:64px;height:40px;padding:2px}
 body.dt .dtf{display:grid;gap:4px;margin:8px 0}
-body.dt .dtf label{font:10px "Press Start 2P",monospace;color:#bbb}
-body.dt .dttp{height:22px;border:3px solid #fff;margin:6px 0;background:#000}
-body.dt .dttp i{display:block;height:100%;background:#fff;transition:width .2s steps(5)}
-body.dt .nwv{font:14px "Press Start 2P",monospace!important}
-body.dt .ini.now{background:#fff!important;color:#000!important}
-body.dt #dt-team[hidden]{display:none}
-#dt-team{display:none}body.dt #dt-team{display:block}
-body.dt .nwsc .b{width:auto!important;white-space:nowrap;padding:0 10px!important}
+body.dt .dtf label{font:16px VT323,monospace;color:var(--dim)}
 
-/* softer: lighter weight, off-white text, thin grey borders, no glare */
-body.dt,body.dt *{font-weight:400!important}
-body.dt{color:#d6d6d6}
-body.dt .w,body.dt .tb,body.dt .nwstat,body.dt input,body.dt select,body.dt textarea,body.dt .b,body.dt .dttp{border-width:2px!important;border-color:#9a9a9a!important;color:#d6d6d6!important}
-body.dt .w{box-shadow:4px 4px 0 #2a2a2a!important}
-body.dt .b{box-shadow:none!important}
-body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:#cfcfcf!important;color:#000!important}
-body.dt h1,body.dt .tb,body.dt .nwhead,body.dt .b,body.dt h3{font-size:9px!important}
-body.dt .nwsn b,body.dt .nm{font:20px VT323,monospace!important;letter-spacing:1px}
-body.dt .nwv{font-size:12px!important}
-body.dt .nwsc{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-body.dt .nw-notch{border-radius:0!important;border:2px solid #9a9a9a!important;background:#000!important}
-body.dt .nw-notch.on{background:#d6d6d6!important}
-body.dt .dttp i{background:#d6d6d6}
-body.dt [class*="notch"]{outline:0!important;box-shadow:none!important;border-color:#9a9a9a!important}
+/* ---- chips, meters, numbers ----------------------------------------------- */
+body.dt .chip{font:16px/1.1 VT323,monospace!important;background:#000!important;border:2px solid var(--faint)!important;color:var(--fg)!important;padding:1px 6px}
+body.dt .chip.o{border-color:var(--line)!important}
+body.dt .chip.pz,body.dt .pz{border-color:var(--red)!important;color:var(--redt)!important}
+body.dt .chip.grey{color:var(--dim)!important;text-decoration:line-through}
+body.dt .m{height:14px;background:#000!important;border:2px solid var(--line)!important}
+body.dt .m i:not(.im):not(.im *):not(img){background-color:var(--fg)!important;
+  background-image:repeating-linear-gradient(90deg,transparent 0 6px,#000 6px 8px)!important}
+body.dt .hp i:not(.im):not(.im *):not(img){background-color:var(--red)!important}
+body.dt .lb{font-size:17px;color:var(--dim)}
+body.dt .nwv{font:14px "Press Start 2P",monospace!important;color:#fff;min-width:3ch;text-align:center}
+body.dt .nwsn b,body.dt .nm{font:22px/1.1 VT323,monospace!important;letter-spacing:1px;color:#fff}
+body.dt .th,body.dt .im{border:2px solid var(--line)!important;background:#000}
+body.dt .nw-notch,body.dt [class*="notch"]{border:2px solid var(--line)!important;background:#000!important;outline:0!important;box-shadow:none!important}
+body.dt .nw-notch.on{background:var(--fg)!important}
 
-body.dt [data-k="san"],body.dt #ds{display:none!important}
+/* ---- character cards & initiative ----------------------------------------- */
+body.dt .card{background:#000!important;border:2px solid var(--line)!important;box-shadow:4px 4px 0 var(--px)!important;transition:none}
+body.dt .card:hover{border-color:#fff!important;transform:none!important}
 body.dt .card[style*="--dt-c"]{border-color:var(--dt-c)!important;box-shadow:4px 4px 0 var(--dt-c)!important}
 body.dt .card[style*="--dt-c"] .tb{color:var(--dt-c)!important}
-body.dt .dtsw{display:inline-block;width:32px;height:20px;border:2px solid #9a9a9a}
-body.dt input[type=color]{width:64px;height:34px;padding:2px}
+body.dt .card.now{outline:3px solid var(--red);outline-offset:3px}
+body.dt .ini{border-bottom:2px dotted var(--faint);padding:4px 6px;font-size:20px}
+body.dt .ini b{color:#fff}body.dt .ini small{color:var(--dim)}
+body.dt .ini.now{background:var(--fg)!important;color:#000!important}
+body.dt .ini.now :is(b,small){color:#000}
+body.dt .ini.done{opacity:.55}
+body.dt .dtsw{display:inline-block;width:32px;height:20px;border:2px solid var(--line)}
+body.dt [data-k="san"],body.dt #ds{display:none!important}
+
+/* ---- rolls: dice, totals, log, dock ---------------------------------------- */
+body.dt .tot{font:40px/1 VT323,monospace!important;color:#fff}
+body.dt .tot.cr{background:var(--fg);color:#000;display:inline-block;padding:0 8px}
+body.dt .tot.fl{color:var(--redt)}
+body.dt .dc{font-size:18px}
+body.dt .dc i{font:18px/1 VT323,monospace!important;background:#000!important;border:2px solid var(--line);color:var(--fg)}
+body.dt .dc .mx{background:#fff!important;color:#000;border-color:#fff}
+body.dt .dc .mn{color:var(--redt);border-color:var(--red)}
+body.dt #L{font:19px/1.25 VT323,monospace!important}
+body.dt .lg{border-bottom:2px dotted var(--faint)}
+body.dt .lg b.o{color:#fff}
+body.dt #rd-badge{background:#000!important;border:2px solid var(--red)!important;color:#fff;box-shadow:4px 4px 0 var(--red)!important;font:22px VT323,monospace}
+body.dt #rd-badge .num,body.dt #rd-num{color:#fff;font-size:32px}
+body.dt #dock{background:#000!important;border-top:3px solid var(--line);box-shadow:none}
+body.dt.in-battle #dock{border-top-color:var(--red)}
+body.dt #dock .b{font-size:17px!important}
+body.dt #dock .dr-tot{font:38px/1 VT323,monospace;color:#fff}
+body.dt #dock .dr-line{font:18px/16px VT323,monospace}
+body.dt #dock .dr-tag{font:10px/14px "Press Start 2P",monospace;color:var(--dim);letter-spacing:0}
+body.dt #dock[data-fx="cr"] #dock-roll{background:var(--fg)!important;border-color:#fff!important;box-shadow:none!important}
+body.dt #dock[data-fx="cr"] :is(.dr-tot,.dr-tag,.dr-line,.dr-car){color:#000}
+body.dt #dock[data-fx="fl"] #dock-roll{border-color:var(--red)!important;box-shadow:inset 0 0 0 1px var(--red)!important}
+body.dt #dock[data-fx="fl"] :is(.dr-tot,.dr-tag){color:var(--redt)}
+body.dt #qr{background:#000;border:2px solid var(--line);box-shadow:4px 4px 0 var(--px)}
+body.dt .qr-h{background:var(--fg);color:#000;font:10px "Press Start 2P",monospace}
+body.dt .qr-n{font:19px/1 VT323,monospace}body.dt .qr-f{font:16px VT323,monospace;color:var(--dim)}
+
+/* ---- tabs, team panel, login gate ------------------------------------------ */
+body.dt #ui-tabs{background:#000}
+body.dt #ui-tabs .b{font-size:20px!important;min-height:44px}
+body.dt #ui-players>summary{color:var(--fg)}
+#dt-team{display:none}body.dt #dt-team{display:block}
+body.dt #dt-team[hidden]{display:none}
+body.dt .dttp{height:24px;border:2px solid var(--line)!important;margin:8px 0;background:#000}
+body.dt .dttp i:not(.im):not(.im *):not(img){display:block;height:100%;background-color:var(--fg)!important;
+  background-image:repeating-linear-gradient(90deg,transparent 0 8px,#000 8px 10px)!important;transition:width .25s steps(5)}
+body.dt #dt-team .row.sp{border-bottom:2px dotted var(--faint);padding:4px 0}
+body.dt #auth-gate{background:#000e!important}
+body.dt #auth-gate .gate-join{font-size:22px!important}
+
+@media(max-width:700px){body.dt .tb{font-size:9px!important}body.dt .tot{font-size:34px}}
+
+/* ---- TP: always-visible slanted vertical gauge (right edge) ------------------ */
+body.dt{--tp:#ffa040;--tp-empty:#7a0000}
+#dt-tp{display:none}
+body.dt #dt-tp{display:grid;grid-template-columns:36px 26px;grid-template-rows:minmax(0,1fr) auto;column-gap:6px;
+  position:fixed;right:max(8px,env(safe-area-inset-right,0px));top:104px;bottom:20px;max-height:320px;z-index:60;pointer-events:none}
+body.dt #dt-tp[hidden]{display:none}
+body.dt .tpn{display:flex;flex-direction:column;align-items:center;font:28px/1 VT323,monospace;color:#fff;padding-top:30px}
+body.dt .tpn i{font-style:normal;margin-top:12px;font-variant-numeric:tabular-nums}
+body.dt .tpn u{text-decoration:none}
+body.dt .tpbar{position:relative;background:var(--tp-empty);clip-path:polygon(0 12%,100% 0,100% 88%,0 100%)}
+body.dt .tpf{position:absolute;left:0;right:0;bottom:0;background:var(--tp);border-top:3px solid #fff;transition:height .3s steps(6)}
+body.dt .tpf[style*="height:0%"]{border-top:0}
+body.dt .tpb{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px;pointer-events:auto}
+body.dt .tpb .b{min-width:0;padding:0 2px}
+body.dt main{padding-right:96px}
+@media(max-width:700px){
+  body.dt main{padding-right:58px}
+  body.dt #dt-tp{grid-template-columns:28px 18px;column-gap:4px;top:calc(env(safe-area-inset-top,0px) + 150px);bottom:calc(var(--dock-h,64px) + 20px + env(safe-area-inset-bottom,0px))}
+  body.dt .tpn{font-size:22px;padding-top:20px}
+  body.dt .tpb{grid-template-columns:1fr}
+}
+body.dt #ui-tabs{overflow-x:auto}
+body.dt #ui-tabs .b{flex:1 0 auto;padding:0 12px}
+
+/* ---- party rows: small icon · name · HP value · green bar -------------------- */
+body.dt .card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-areas:"ic hd" "ic in" "ad ad";column-gap:10px;padding:8px}
+body.dt .card>.tb{grid-area:hd;background:transparent!important;border:0!important;padding:0;min-height:0}
+body.dt .card>.pd.cd{display:contents}
+body.dt .card .th{grid-area:ic;width:44px;height:44px;align-self:start;border:2px solid var(--line)!important}
+body.dt .card .in{grid-area:in;min-width:0}
+body.dt .card .in>.nm,body.dt .card .in>.lb{display:none}
+body.dt .card .in .row>.mt{display:none}
+body.dt .card .in .row{gap:4px;margin-top:4px}
+body.dt .card>.pd.row{grid-area:ad;padding:6px 0 0!important}
+@media(pointer:fine){body.dt .card .tb .b{min-height:28px;padding:0 6px}}
+body.dt .nw-vitals{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;margin:2px 0}
+body.dt .nw-vitals .lb{display:contents}
+body.dt .nw-vitals .lb span:first-child{font:10px/1 "Press Start 2P",monospace;color:var(--dim)}
+body.dt .nw-vitals .lb span:last-child{font:24px/1 VT323,monospace;color:#fff;min-width:7ch;text-align:right;font-variant-numeric:tabular-nums}
+body.dt .nw-vitals .dttp{height:14px;margin:0;border:0!important;background:#0b3a0b}
+body.dt .nw-vitals .dttp i:not(.im):not(.im *):not(img){background-color:#1fdc1f!important;background-image:none!important;transition:width .25s steps(5)}
+
+/* ---- backdrop: two parallax layers of thin red rhombus lines --------------- */
+/* DELTATWIST backdrop: pure black with two layers of thin red rhombus lines drifting diagonally (parallax).
+   ::before = back layer: smaller tile, darker, slower. ::after = front layer: larger tile, brighter, faster.
+   Each layer is oversized and moved by exactly one tile with a GPU transform, so the loop is seamless. */
+body.dt::before,body.dt::after{content:"";position:fixed;z-index:-1;pointer-events:none;background-repeat:repeat;will-change:transform}
+body.dt::before{
+  inset:-36px -60px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='36' viewBox='0 0 60 36'%3E%3Cpath d='M0 0L60 36M60 0L0 36' stroke='%23d8232c' stroke-opacity='.17' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-size:60px 36px;animation:dtgridb 16s linear infinite;
+}
+body.dt::after{
+  inset:-48px -80px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='48' viewBox='0 0 80 48'%3E%3Cpath d='M0 0L80 48M80 0L0 48' stroke='%23d8232c' stroke-opacity='.4' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-size:80px 48px;animation:dtgridf 7s linear infinite;
+}
+@keyframes dtgridb{to{transform:translate(60px,36px)}}
+@keyframes dtgridf{to{transform:translate(80px,48px)}}
+@media(max-width:700px){body.dt::after{display:none}}   /* phones: one layer only */
+@media (prefers-reduced-motion:reduce){body.dt::before,body.dt::after{animation:none}}
