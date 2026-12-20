@@ -1,0 +1,28 @@
+/* modes.css — feature gating + stable header chips.
+   <html data-has="…"> lists the active mode's features (set by modes.js before first paint).
+   Anything marked data-needs="feature" disappears when the mode lacks it — no per-mode copies of markup. */
+html:not([data-has~="loot"]) [data-needs~="loot"],
+html:not([data-has~="resource"]) [data-needs~="resource"],
+html:not([data-has~="status"]) [data-needs~="status"],
+html:not([data-has~="shield"]) [data-needs~="shield"],
+html:not([data-has~="weapons"]) [data-needs~="weapons"],
+html:not([data-has~="regen"]) [data-needs~="regen"],
+html:not([data-has~="mirror"]) [data-needs~="mirror"],
+html:not([data-has~="lostImport"]) [data-needs~="lostImport"],
+html:not([data-has~="charIO"]) [data-needs~="charIO"],
+html:not([data-has~="crt"]) [data-needs~="crt"],
+html:not([data-has~="tp"]) [data-needs~="tp"]{display:none!important}
+
+/* header: fixed-size slots so changing text never shifts neighbours */
+#who{min-width:7.5em;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roleTag{min-width:6.5em;text-align:center}
+#net{min-width:9.5em;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;margin:0}
+#net[data-s="p2p"],#net[data-s="host"]{color:#6ee7a0;border-color:#2f7a4f}
+#net[data-s="relay"]{color:#fbbf24;border-color:#8a6a1a}
+#net[data-s="wait"],#net[data-s="lost"]{color:#fbbf24;border-color:#8a6a1a;animation:netpulse 1.2s ease-in-out infinite}
+#net[data-s="off"]{color:#9a8fa6}
+@keyframes netpulse{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){#net{animation:none!important}}
+[data-a="snd"]{min-width:9.5em}
+#roll-sync-status{min-width:0;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.dt #net,body.nw #net{border-radius:0}

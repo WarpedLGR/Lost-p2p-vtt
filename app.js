@@ -1,8 +1,8 @@
-const NWon = () => typeof NW !== "undefined" && NW.on();
-/* set innerHTML only when it changed (Nightway): avoids needless layout/paint and keeps typed input state */
+/* mode core lives in modes.js; NWon() = "any non-LOST mode" (kept as the old name used throughout) */
+const NWon = () => Mode.on();
+/* set innerHTML only when it changed (all modes): no needless layout/paint, keeps focus + typed input state */
 const setH = (el, h) => {
-  if (!NWon()) el.innerHTML = h;
-  else if (el._h !== h) el.innerHTML = el._h = h;
+  if (el._h !== h) el.innerHTML = el._h = h;
 };
 const lostHashId = () => {
     try {
@@ -698,17 +698,7 @@ function lostCanEditVitals(id) {
 }
 function lostVitalsControls(c, compact = false) {
   if ((c.libraryId && lostIsPrivateLibraryId(c.libraryId)) || !lostCanEditVitals(c.id)) return "";
-  // Nightway: HP + STA only (no shield). Also trust body.nw in case NWon races.
-  const isNw = NWon() || document.body.classList.contains("nw");
-  const groups = isNw
-    ? [
-        ...(document.body.classList.contains("dt") ? [["hp", "HP"]] : [["hp", "HP"], ["san", "STA"]]),
-      ]
-    : [
-        ["hp", "HP"],
-        ["shield", "SHIELD"],
-        ["san", "SAN"],
-      ];
+  const groups = Mode.cfg.vitals; // LOST: HP·SHIELD·SAN · NIGHTWAY: HP·STA · DELTATWIST: HP
   return `<div class="row" style="gap:3px;${compact ? "margin-top:4px;" : ""}">${groups.map(([k, label]) => `<span class="mt" style="margin-left:3px">${label}</span><button class="b s" data-a="vital" data-i="${esc(c.id)}" data-k="${k}" data-d="-1" title="${label} −1">−</button><button class="b s" data-a="vital" data-i="${esc(c.id)}" data-k="${k}" data-d="1" title="${label} +1">+</button>`).join("")}</div>`;
 }
 
@@ -718,7 +708,7 @@ const card = (r) => {
     where = r.libraryId
       ? `<span class="chip">${esc(LIBS.find((x) => x.id == r.libraryId)?.name || "LIBRARY")}</span>`
       : "";
-  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"${/^#[0-9a-f]{6}$/i.test(c.color || "") ? ` style="--dt-c:${c.color}"` : ""}><div class="tb"><span class="row" style="gap:4px">${c.mirror ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${sb(c)}</span><span class="row">${where}${NWon() ? "" : `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>`}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${NWon() ? "" : `<span class="chip">REGEN ${c.regen}/TR</span>`}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${fxc(c)}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
+  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"${/^#[0-9a-f]{6}$/i.test(c.color || "") ? ` style="--dt-c:${c.color}"` : ""}><div class="tb"><span class="row" style="gap:4px">${c.mirror && Mode.has("mirror") ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${Mode.has("mirror") ? sb(c) : ""}</span><span class="row">${where}${Mode.has("shield") ? `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>` : ""}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${Mode.has("regen") ? `<span class="chip">REGEN ${c.regen}/TR</span>` : ""}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${Mode.has("status") ? fxc(c) : ""}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
 };
 function workspaceTools() {
   const isLibraryScene =
@@ -742,7 +732,7 @@ function libraryIsPrivate(id) {
 function renderSidebars() {
   const ec = $("#enemy-content");
   $("#enemyCount").textContent = String(EN.length);
-  ec.innerHTML =
+  setH(ec,
     (admin
       ? '<div class="side-tools"><button class="b s am" data-a="enadd">+ ENEMY</button><button class="b s" data-a="roll">⚄ INITIATIVE</button></div>'
       : "") +
@@ -754,7 +744,7 @@ function renderSidebars() {
     <label>INITIATIVE</label>${admin ? `<input data-en="${i}" data-k="f" value="${esc(e.f || "1d20")}" placeholder="1d20+3">` : `<div class="mt">${esc(e.f || "1d20")}</div>`}
     <label>HP</label>${admin ? `<div class="row"><input type="number" data-en="${i}" data-k="hp" value="${num(e.hp)}" title="Current HP"><span>/</span><input type="number" data-en="${i}" data-k="hpMax" value="${num(e.hpMax)}" title="Maximum HP"></div>` : `<div class="mt">${num(e.hp)}/${num(e.hpMax)} HP</div>`}
     ${admin ? `<label>DESCRIPTION / NOTES</label><textarea data-en="${i}" data-k="d" rows="2">${esc(e.d || "")}</textarea>` : e.d ? `<div class="mt" style="margin-top:5px">${esc(e.d)}</div>` : ""}</div>`,
-    ).join("") || '<div class="side-empty">No enemies added yet.</div>');
+    ).join("") || '<div class="side-empty">No enemies added yet.</div>'));
   const lc = $("#library-content");
   const visibleLibraries = admin ? LIBS : LIBS.filter((x) => !x.private);
   if (!visibleLibraries.some((x) => x.id === activeLibrary))
@@ -813,7 +803,7 @@ function renderSidebars() {
             status = libraryIsPrivate(activeLibrary)
               ? '<span class="chip pz">PRIVATE</span>'
               : '<span class="chip">OPEN CHARACTER</span>';
-          return `<div class="library-entry" data-open-libchar="${esc(r.id)}" role="button" tabindex="0" aria-label="Open ${esc(c.name || "character")}"><div class="library-entry-head"><b>${esc(c.name || "Unnamed character")}</b>${status}</div><div class="mt">${c.mirror ? "Dyakier / Reikyad" : `HP ${c.hp?.[0] ?? 0}/${c.hp?.[1] ?? 0}`}</div>${admin ? `<div class="row" style="gap:4px"><button class="b s" data-a="editlibchar" data-i="${r.id}">✎ EDIT</button><button class="b s am" data-a="deploy" data-i="${r.id}">＋ ADD TO SCENE</button></div>` : ""}</div>`;
+          return `<div class="library-entry" data-open-libchar="${esc(r.id)}" role="button" tabindex="0" aria-label="Open ${esc(c.name || "character")}"><div class="library-entry-head"><b>${esc(c.name || "Unnamed character")}</b>${status}</div><div class="mt">${c.mirror && Mode.has("mirror") ? "Dyakier / Reikyad" : `HP ${c.hp?.[0] ?? 0}/${c.hp?.[1] ?? 0}`}</div>${admin ? `<div class="row" style="gap:4px"><button class="b s" data-a="editlibchar" data-i="${r.id}">✎ EDIT</button><button class="b s am" data-a="deploy" data-i="${r.id}">＋ ADD TO SCENE</button></div>` : ""}</div>`;
         })
         .join("")
     : '<div class="side-empty">Select or create a library.</div>';
@@ -821,7 +811,7 @@ function renderSidebars() {
     admin && activeLib?.private
       ? '<div class="player-lock-hint">PRIVATE LIBRARY · kept in this author browser and excluded from the shared player campaign.</div>'
       : "";
-  lc.innerHTML = pick + sortControl + controls + privacyNote + entries;
+  setH(lc, pick + sortControl + controls + privacyNote + entries);
 }
 function enemyCard(e, i) {
   return `<div class="w enemy-card"><div class="tb"><b>☠ ${esc(e.n || "Enemy " + (i + 1))}</b><span class="row"><span class="chip">ENEMY</span>${admin ? `<button class="b s rd" data-a="endel" data-i="${i}">✕ DELETE</button>` : ""}</span></div><div class="pd"><div class="r3"><div><label>NAME</label>${admin ? `<input data-en="${i}" data-k="n" value="${esc(e.n || "")}" placeholder="Enemy name">` : `<b>${esc(e.n || "Enemy")}</b>`}</div><div><label>INITIATIVE DICE</label>${admin ? `<input data-en="${i}" data-k="f" value="${esc(e.f || "1d20")}" placeholder="1d20+3">` : `<b>${esc(e.f || "1d20")}</b>`}</div><div><label>HP</label>${admin ? `<div class="row"><input type="number" data-en="${i}" data-k="hp" value="${num(e.hp)}" title="Current HP" style="min-width:0"><span>/</span><input type="number" data-en="${i}" data-k="hpMax" value="${num(e.hpMax)}" title="Maximum HP" style="min-width:0"></div>` : `<b>${num(e.hp)}/${num(e.hpMax)} HP</b>`}</div></div><div><label>DESCRIPTION / NOTES</label>${admin ? `<textarea data-en="${i}" data-k="d" rows="2" placeholder="Enemy details…">${esc(e.d || "")}</textarea>` : `<div class="mt">${esc(e.d || "—")}</div>`}</div></div></div>`;
@@ -885,7 +875,7 @@ function render() {
   $("#workspaceCount").textContent = libraryScene
     ? `${displayChars.length} display characters · not in combat`
     : `${sceneChars().length} active characters`;
-  $("#workspace-tools").innerHTML = workspaceTools();
+  setH($("#workspace-tools"), workspaceTools());
   renderPublicInitiative();
   const allScene = displayChars,
     list = allScene.filter((r) => !hiddenSceneCharacterIds.has(r.id));
@@ -903,10 +893,10 @@ function render() {
         : `<div class="w pd"><div class="mt">${emptyText}</div></div>`),
   );
   const w = $("#who2");
-  w.innerHTML = opts(
+  setH(w, opts(
     sceneChars().map((r) => [r.id, A(r).name]),
     w.value,
-  );
+  ));
   document.body.classList.toggle("full", !!sel || !!ed);
   bchip();
   ovUI();
@@ -1167,6 +1157,7 @@ function lk(c) {
   return { p: cl(LK.base + s * LK.per, 0, 95), w: w.map((x) => (x / t) * 100) };
 }
 function bturn() {
+  if (!Mode.has("status")) return; // round-end status ticking is a LOST rule (NIGHTWAY/DELTATWIST have none)
   const o = [];
   all((n) => tick(n, o));
   o.length &&
@@ -1875,6 +1866,8 @@ const XP = {
     },
     zero: (t) => {
       const k = t.dataset.k;
+      const what = k == "hp" ? "HP" : k == "san" ? Mode.cfg.resource : "HP" + (Mode.cfg.resource ? " and " + Mode.cfg.resource : "");
+      if (!confirm("Set " + what + " to 0 for every character in the main scene?")) return;
       all((n) => {
         if (k != "san") n.hp[0] = 0;
         if (k != "hp") n.san[0] = 0;
@@ -1926,6 +1919,7 @@ const XP = {
       }),
 
     start_fight: () => {
+      if (BT.on && !confirm("A battle is already running (round " + (BT.round || 1) + "). Restart it and re-roll initiative?")) return;
       // LOST: start combat at half SAN. Nightway has no half-STA rule.
       if (!NWon()) all((n) => (n.san[0] = n.san[1] >> 1));
       XA.roll();
@@ -2087,7 +2081,7 @@ const XP = {
     exp: () => {
       const pack = {
         format: "L.O.S.T. session save",
-        mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
+        mode: Mode.id,
         version: 3,
         exportedAt: new Date().toISOString(),
         note: "Host-side full campaign. Players never keep this after leaving a session.",
@@ -2140,6 +2134,8 @@ const XP = {
     },
   };
 
+const ONCE = new Set(["start_fight", "bstart", "bnext", "bend", "roll", "turn", "pushscene", "lspin", "lspinall", "endel", "brm", "del", "dell", "delw", "ptdel", "wipeinv", "store", "deploy", "assignplayer", "unlockplayer", "send"]);
+const lastOnce = { key: "", t: 0 };
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"),
     k = e.target.closest(".card"),
@@ -2162,6 +2158,13 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (!t) return;
+  const act = t.dataset.a;
+  // non-idempotent actions ignore a repeat tap on the same target for 450 ms (double-tap on a phone, laggy mouse)
+  if (ONCE.has(act)) {
+    const key = act + "|" + (t.dataset.i ?? ""), now = performance.now();
+    if (key === lastOnce.key && now - lastOnce.t < 450) return;
+    lastOnce.key = key; lastOnce.t = now;
+  }
   ping("click");
   const f = XP[t.dataset.a] || (admin && XA[t.dataset.a]);
   if (f)
@@ -2386,7 +2389,7 @@ function lostNormalizeChars(list) {
 function lostImportSessionPack(p, { confirmReplace = true } = {}) {
   if (!Array.isArray(p) && (!p || !Array.isArray(p.characters)))
     throw new Error("Invalid session JSON");
-  if (typeof NW !== "undefined") NW.checkImport(p);
+  Mode.checkImport(p);
   if (confirmReplace && admin && !confirm("Import this JSON and replace the current campaign?"))
     return false;
   if (Array.isArray(p)) {
@@ -2521,7 +2524,8 @@ function lostSetLoggedInUI(user, isAdmin) {
 }
 function lostSetLoggedOutUI() {
   admin = false;
-  if (typeof NW !== "undefined") NW.restore();
+  Mode.restore();
+  lostNetChip("off");
   lostCloudReady = false;
   $("#auth-gate").style.display = "grid";
   $("#who").textContent = "OFFLINE";
@@ -2540,7 +2544,7 @@ function lostCampaignState() {
     workspace: WORKSPACE,
     activeLibrary,
     dt: typeof DT !== "undefined" ? DT.get() : null,
-    mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
+    mode: Mode.id,
   };
 }
 // Lean live session payload for connected players (no private libraries, no offline persistence).
@@ -2573,13 +2577,21 @@ function lostSessionState() {
     dt: typeof DT !== "undefined" ? DT.get() : null,
     loot: { basica: [], diferenciada: [], unica: [], eclipse: [] }, // loot tables stay host-side
     pendingInventory: [],
-    mode: (typeof NW !== "undefined" ? NW.mode() : "lost"),
+    mode: Mode.id,
   };
 }
 function lostApplyCampaignState(state, asSession = false) {
   if (!state || !Array.isArray(state.characters)) return;
+  if (asSession && Mode.norm(state.mode) !== Mode.id) {
+    // players follow the host's mode: fetch that mode's assets first (lazy), then apply this very state
+    if (!Mode.ready(state.mode)) {
+      lostNetChip("wait", "◌ LOADING MODE");
+      Mode.ensure(state.mode).then(() => lostApplyCampaignState(state, asSession), () => lostFail("Could not load the host's game mode. Check your connection and join again."));
+      return;
+    }
+    Mode.setMode(state.mode, true);
+  }
   lostApplyingCloud = true;
-  if (asSession && typeof NW !== "undefined") NW.setMode(state.mode, true);
   if (admin && !asSession) {
     const localPrivateLibs = (LIBS || []).filter((x) => x.private === true);
     const localPrivateIds = new Set(localPrivateLibs.map((x) => x.id));
@@ -2721,6 +2733,16 @@ function lostRenderPlayerLocks() {
 }
 function lostRawCharacter(id) {
   return (C || []).find((raw) => raw.id === id) || null;
+}
+/* header connection chip: fixed-width slot, one of off · wait · p2p · relay · lost · host */
+const LOST_NET_LABEL = { off: "○ OFFLINE", wait: "◌ CONNECTING", p2p: "● P2P", relay: "● RELAY", lost: "◌ RECONNECTING", host: "● HOST" };
+let lostTransport = "p2p";
+function lostNetChip(state, label) {
+  const e = $("#net");
+  if (!e) return;
+  const text = label || LOST_NET_LABEL[state] || LOST_NET_LABEL.off;
+  if (e.dataset.s !== state) e.dataset.s = state;
+  if (e.textContent !== text) e.textContent = text;
 }
 function lostSetRollStatus(message, bad = false) {
   const el = $("#roll-sync-status");
@@ -3254,6 +3276,8 @@ function lostSavePlayers() {
 function lostOnlineStatus() {
   const n = lostHost ? (lostNet ? lostNet.clients().length : lostConns.size) : 0;
   lostSetRollStatus(lostHost ? "HOSTING · " + n + " online" : "CONNECTED TO HOST");
+  if (lostHost) lostNetChip("host", "● HOST · " + n + " ON");
+  else lostNetChip(lostTransport);
 }
 function lostApplyVitalDelta(id, delta) {
   const raw = lostRawCharacter(id);
@@ -3506,6 +3530,7 @@ function lostStartHost(room) {
   lostAuthMessage("Starting session…");
   lostRole = "host";
   lostRoom = room;
+  lostNetChip("wait");
   lostNet = LostHybrid.host(room, {
     onStatus(text, level) {
       if (level === "ok") {
@@ -3584,6 +3609,7 @@ function lostStartJoin(room) {
   lostClearCampaignStorage();
   lostResetSessionMemory();
   lostRole = "player";
+  lostNetChip("wait");
   lostAuthMessage("Connecting to the host…");
   lostNet = LostHybrid.join(room, lostUser.displayName, {
     onStatus(text, level) {
@@ -3596,7 +3622,8 @@ function lostStartJoin(room) {
         lostAuthMessage(text);
       }
     },
-    onOpen({ reconnect }) {
+    onOpen({ reconnect, transport }) {
+      lostTransport = transport === "relay" ? "relay" : "p2p";
       // LostNet already sent the hello; host will reply with welcome (and on reconnect rebinds via clientId).
       // If reconnect, the host's onPeerJoin(isReconnect=true) will push a fresh welcome/snapshot.
       lostOnlineStatus();
@@ -3606,6 +3633,7 @@ function lostStartJoin(room) {
     },
     onClose(reason) {
       // LostNet will automatically schedule a reconnect; just surface the status
+      lostNetChip("lost");
       lostAuthMessage("Connection lost (" + reason + "), reconnecting…");
       lostVitalsReady = false;
     },

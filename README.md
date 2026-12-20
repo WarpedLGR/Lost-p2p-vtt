@@ -55,3 +55,11 @@ Pick **LOST** (default, untouched) or **NIGHTWAY** on the start screen before ho
 - **Perícias** replace active skills and spend stamina. Inventory defaults to 24 slots.
 - N64 "Select Item" styling with optional CRT distortion (**CRT** button).
 - **Single-character JSON:** **⇧ EXPORTAR** on a character sheet downloads just that character (`nightway_char_<name>.json`). The author can bring it into any Nightway session with **⇩ IMPORT CHARACTER** in the author panel (it gets a new id and lands in the main scene).
+
+## ◈ How modes are structured
+
+- `modes.js` is the **mode core**: the active mode, a per-mode config (vitals, labels, feature list, assets), the shell paint (body classes, title, header labels) and lazy asset loading. It runs in `<head>`, so there is no flash of the wrong mode.
+- **Feature gating is data-driven.** `<html data-has="…">` lists the active mode's features; anything marked `data-needs="loot"` (or `status`, `resource`, `charIO`, `tp`, `crt`…) is hidden by `modes.css` when the mode lacks it. Add a feature to a mode in `modes.js`; do not sprinkle `if (mode)` checks in markup.
+- **Rule adapters** (`nightway/nightway.js`, `deltatwist.js`) only exist in the page when their mode is active. LOST loads none of the NIGHTWAY/DELTATWIST CSS, fonts or JS. A player who joins a host in another mode downloads just that mode's files at that moment.
+- Shared by all modes: transport (PeerJS + relay), session/roles, roll log, layout shell. Mode-local: sheets, vitals, status rules, loot, theme.
+

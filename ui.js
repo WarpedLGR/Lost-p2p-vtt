@@ -31,8 +31,9 @@
   const button = (text, onclick) => el("button", { type: "button", className: "b s rd", textContent: text, onclick });
   let last = "";
   const labels = { main: ["◉ MAIN", "◉ PRINCIPAL"], combat: ["⚔︎ COMBAT", "⚔︎ COMBATE"], lib: ["▤ LIBRARIES", "▤ BIBLIOTECAS"], session: ["✎ SESSION", "✎ SESSÃO"] };
-  setInterval(() => {
-    const nw = document.body.classList.contains("nw") ? 1 : 0;
+  const tickUi = () => {
+    if (document.hidden) return; // nothing to repaint in a background tab
+    const nw = Mode.cfg.lang === "pt-BR" ? 1 : 0; // tab labels follow the mode's language, not just "is it not LOST"
     nav.querySelectorAll("button").forEach((b) => { const l = labels[b.dataset.t][nw]; if (b.textContent !== l) b.textContent = l; });
     const host = !!lostHost && !!admin;
     nav.querySelectorAll('[data-t="lib"],[data-t="session"]').forEach((b) => (b.hidden = !admin));
@@ -52,5 +53,7 @@
     const off = rows.filter((p) => !p.on);
     if (off.length > 1) list.append(button("REMOVE ALL OFFLINE", () => forget(off)));
     if (!rows.length) list.append(el("div", { className: "mt", textContent: "No saved names." }));
-  }, 1000);
+  };
+  setInterval(tickUi, 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tickUi(); });
 })();
