@@ -148,7 +148,6 @@
   if (L) new MutationObserver(syncRoll).observe(L, { childList: true });
   syncRoll();
 
-
   /* ---------- roll popups: always closable ---------- */
   if (panel && rollBtn) {
     var closeB = el("button", { type: "button", className: "b rp-close", textContent: "✕" });
@@ -170,7 +169,8 @@
   if (ws) mo.observe(ws, { childList: true, subtree: true });
   if (v) mo.observe(v, { childList: true, attributes: true, attributeFilter: ["class"] });
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-auth-action]")) setTimeout(refreshSheetBtn, 300); });
-  setInterval(refreshSheetBtn, 1500);          // role changes (admin/player) are not DOM events
+  setInterval(function () { if (!document.hidden) refreshSheetBtn(); }, 1500);   // role changes (admin/player) are not DOM events
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshSheetBtn(); });
   refreshSheetBtn();
   if (mq.addEventListener) mq.addEventListener("change", function () { closeQuick(); });
 })();

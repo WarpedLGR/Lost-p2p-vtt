@@ -11,12 +11,9 @@ const NW = (() => {
   ];
   const K = ST.map((x) => x[0]), MIN = -1, MAX = 6, POOL = 4, BASE_STAT = 0;
   const ALIAS = { VIDA: "hpmax", BARRA: "sanmax", DANO: "dmg" };
-  const KEY = "lost_mode", CK = "nw_crt";
-  let mode = "lost", crt = "on";
-  try { mode = localStorage.getItem(KEY) || "lost"; crt = ({ "1": "on", "0": "off" })[localStorage.getItem(CK)] || localStorage.getItem(CK) || "on"; } catch (e) {}
-  const dtOn = () => mode === "deltatwist";
-  const on = () => mode === "nightway" || dtOn();
-  const NAME = { lost: "LOST", nightway: "NIGHTWAY", deltatwist: "DELTATWIST" };
+  /* mode state, CRT, labels and asset loading live in modes.js (Mode); this file is the NIGHTWAY / DELTATWIST rules adapter */
+  const dtOn = () => Mode.id === "deltatwist";
+  const on = () => Mode.on();
   const dtKeys = (c) => ["INTELLIGENCE", "CHARISMA", "STRENGTH", "AGILITY", "RESISTANCE", (c.nw?.info?.kind || "Human") === "Human" ? "DETERMINATION" : "MAGIC"];
   const eff0 = (b, g) => cl((b || 0) + (g || 0), MIN, MAX);
   const base = (c, k) => {
@@ -366,49 +363,10 @@ ${stats(c)}`
     location.hash = n.id;
     view(n);
   }
-  const saved = () => { try { const m = localStorage.getItem(KEY); return m === "nightway" || m === "deltatwist" ? m : "lost"; } catch (e) { return "lost"; } };
-  const CRTS = ["on", "warp", "off"];
-  function setMode(m, silent, persist) {
-    mode = m === "nightway" || m === "deltatwist" ? m : "lost";
-    if (persist) try { localStorage.setItem(KEY, mode); } catch (e) {}
-    const b = document.body;
-    b.classList.toggle("nw", on());
-    document.documentElement.lang = mode === "nightway" ? "pt-BR" : "en";
-    b.classList.toggle("dt", dtOn());
-    b.classList.toggle("nw-crt", mode === "nightway" && crt !== "off");
-    b.classList.toggle("nw-warp", mode === "nightway" && crt === "warp");
-    const mb = $("#nwbtn"), cb = $("#nwcrtbtn");
-    const ib = $("#nwimpbtn"); if (ib) ib.classList.toggle("hid", !on());
-    if (mb) mb.textContent = "MODE: " + NAME[mode];
-    if (cb) { cb.classList.toggle("hid", mode !== "nightway"); cb.textContent = "CRT: " + crt.toUpperCase(); }
-    document.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x.dataset.m === mode));
-    document.title = mode === "lost" ? "L.O.S.T." : NAME[mode];
-    const h1 = $("h1"); if (h1) h1.textContent = ({ lost: "◉ L.O.S.T.", nightway: "☾ NIGHTWAY", deltatwist: "◆ DELTATWIST" })[mode];
-    // Author panel labels: SAN → STA in Nightway
-    const sanWord = on() ? "STA" : "SAN";
-    document.querySelectorAll('[data-a="max"][data-k="san"]').forEach((el) => { el.textContent = "MAX " + sanWord; });
-    document.querySelectorAll('[data-a="zero"][data-k="san"]').forEach((el) => { el.textContent = "ZERO " + sanWord; });
-    const ds = document.getElementById("ds");
-    if (ds) ds.placeholder = on() ? (ds.dataset.phNw || "STA Drain") : (ds.dataset.phLost || "SAN Drain");
-    if (!silent && typeof C !== "undefined") { C.forEach(mth); render(); }
-  }
-  /* back at the start screen: return to the mode that was picked there */
-  function restore() {
-    if (mode === saved()) return;
-    setMode(saved(), true);
-    lostResetSessionMemory(); render();
-  }
-  function checkImport(p) {
-    const m = Array.isArray(p) ? "lost" : ["nightway", "deltatwist"].includes(p?.mode) ? p.mode : "lost";
-    if (m !== mode) throw new Error(`This save is a ${m.toUpperCase()} session. Pick ${m.toUpperCase()} on the start screen first.`);
-  }
   function boot() {
     XP.nw = act;
     XP.nwexpchar = exportChar;
     XP.nwimpchar = () => { if (!on() || !admin) return; const f = document.getElementById("nwcf"); if (f) f.click(); };
-    XP.nwmode = () => { if (confirm("Voltar à tela inicial para trocar o modo? (sua sessão atual será encerrada; os dados de cada modo ficam salvos)")) lostLeave(); };
-    XP.nwcrt = () => { crt = CRTS[(CRTS.indexOf(crt) + 1) % 3]; try { localStorage.setItem(CK, crt); } catch (e) {} setMode(mode, true); };
-    XP.nwpick = (t) => { const m = t.dataset.m; if (m === saved()) return; try { localStorage.setItem(KEY, m); } catch (e) {} location.reload(); };
     document.addEventListener("change", async (ev) => {
       const t = ev.target;
       if (t.id !== "nwcf") return;
@@ -427,8 +385,6 @@ ${stats(c)}`
       if (p === "nw.pool") v = cl(Math.round(v), 0, 99);
       mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); });
     });
-    setMode(mode, true);
-    if (on()) { C.forEach(mth); render(); }
   }
-  return { mode: () => mode, on, setMode, mods, hp, sta, slots, ini, view, restore, checkImport, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
+  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
 })();
