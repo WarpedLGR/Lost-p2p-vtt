@@ -264,7 +264,6 @@
       body.dt #dock.qa-global-dock { background:#000; border-color:var(--yl); }
       #dock.qa-global-dock .b { min-height:44px; justify-content:center; }
       #dock.qa-global-dock #dock-sheet,#dock.qa-global-dock #dock-quick { width:100%; flex-direction:column; gap:2px; }
-      #dock.qa-global-dock #dock-roll { display:grid!important; grid-template-columns:minmax(0,1fr) 7ch 2ch; align-items:center; gap:6px; min-width:0; text-align:left; padding:0 10px; }
       #qr.qa-global-quick { display:block!important; position:fixed; right:14px; left:auto; bottom:82px; z-index:76;
         width:min(500px,calc(100vw - 28px)); max-height:min(58vh,560px); overflow:auto; overscroll-behavior:contain;
         background:#160c1f; border:2px solid var(--b); border-radius:10px; box-shadow:0 8px 28px #000d; }
