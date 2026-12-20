@@ -161,6 +161,7 @@ body.dt main{padding-right:96px}
 }
 body.dt #ui-tabs{overflow-x:auto}
 body.dt #ui-tabs .b{flex:1 0 auto;padding:0 12px}
+@media(max-width:700px){body.dt #ui-tabs{overflow-x:visible;min-width:0;max-width:100%;flex-wrap:wrap}body.dt #ui-tabs .b{flex:1 1 30%;min-width:0;padding:0 4px;font-size:16px!important}body.dt .nwsc{flex-wrap:wrap;justify-content:center;min-width:0;max-width:100%}body.dt .dt-sheet-hp .nwstat{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "step" "mod"}body.dt .dt-sheet-hp .nwsd .chip{justify-self:start}body.dt .nwsc .b{min-width:34px;padding:0 4px!important;font-size:16px!important}}
 
 /* ---- party rows: small icon · name · HP value · green bar -------------------- */
 body.dt .card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-areas:"ic hd" "ic in" "ad ad";column-gap:10px;padding:8px}

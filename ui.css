@@ -5,7 +5,8 @@
 #ui-players[hidden]{display:none}
 #ui-players summary{cursor:pointer;justify-content:flex-start;min-height:36px}
 #ui-players .pd .row{margin:4px 0}
-body[data-tab=main] :is(#adm,#ib,#enemy-sidebar,#library-sidebar),
+body[data-tab=main] :is(#adm,#ib),
+body[data-tab=main]:not(.nw-panels) :is(#enemy-sidebar,#library-sidebar),
 body[data-tab=combat] :is(#workspace,#library-sidebar),
 body[data-tab=lib] :is(#adm,#ib,#lt,#workspace,#shared-initiative,#roll-panel),
 body[data-tab=session] :is(#ib,#lt,#workspace,#shared-initiative,#roll-panel,#enemy-sidebar,#library-sidebar){display:none!important}

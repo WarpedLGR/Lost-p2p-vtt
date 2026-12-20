@@ -65,20 +65,13 @@
     var content = sheet.querySelector(":scope > .pd");
     if (!content) return;
     var portrait = content.querySelector(":scope > .dt-im");
+    var movedTop = content.querySelector(":scope > .dt-sheet-top");
+    if (!portrait && movedTop) { applyDtColor(sheet, content, movedTop); return; }
     var heading = Array.prototype.find.call(content.querySelectorAll(":scope > .nwhead"), function (node) {
       return node.textContent.trim().toUpperCase() === "HP";
     });
     var hp = heading && heading.nextElementSibling;
     if (!portrait || !heading || !hp || !hp.classList.contains("nwstat")) return;
-
-    var color = "#ffffff";
-    var title = sheet.querySelector(":scope > .tb > span");
-    var editor = content.querySelector('input[data-nw="color"]');
-    var swatch = content.querySelector(".dtsw");
-    var titleColor = title && title.style.color;
-    var candidate = editor?.value || (swatch && swatch.style.backgroundColor) || titleColor || "";
-    if (/^#[0-9a-f]{6}$/i.test(candidate)) color = candidate;
-    else if (/^rgb\(/i.test(candidate)) color = candidate;
 
     var top = content.querySelector(":scope > .dt-sheet-top");
     if (!top) {
@@ -90,7 +83,22 @@
       vitals.append(heading, hp);
       content.insertBefore(top, content.firstChild);
     }
-    top.querySelector(".dt-sheet-hp")?.style.setProperty("--dt-hp-color", color);
+    applyDtColor(sheet, content, top);
+  }
+
+  function applyDtColor(sheet, content, top) {
+    var color = "#ffffff";
+    var title = sheet.querySelector(":scope > .tb > span");
+    var editor = content.querySelector('input[data-nw="color"]');
+    var swatch = content.querySelector(".dtsw");
+    var titleColor = title && title.style.color;
+    var candidate = editor?.value || (swatch && swatch.style.backgroundColor) || titleColor || "";
+    if (/^#[0-9a-f]{6}$/i.test(candidate)) color = candidate;
+    else if (/^rgb\(/i.test(candidate)) color = candidate;
+
+    var hpBox = top.querySelector(".dt-sheet-hp");
+    // deltatwist.css paints every .dttp bar from --dt-c (with !important), so the sheet needs it too
+    if (hpBox) { hpBox.style.setProperty("--dt-hp-color", color); hpBox.style.setProperty("--dt-c", color); }
   }
 
   var style = document.createElement("style");

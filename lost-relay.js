@@ -31,9 +31,9 @@
         "wss://broker.hivemq.com:8884/mqtt",
         "wss://test.mosquitto.org:8081/",
       ],
-      // Tried in order. Put mqtt.min.js in your repo at vendor/mqtt.min.js so nothing depends on a CDN.
+      // Tried in order. mqtt.min.js ships in the repo root so nothing depends on a CDN.
       mqttSrc: [
-        "vendor/mqtt.min.js",
+        "mqtt.min.js",
         "https://cdn.jsdelivr.net/npm/mqtt@5.15.1/dist/mqtt.min.js",
         "https://unpkg.com/mqtt@5.15.1/dist/mqtt.min.js",
       ],

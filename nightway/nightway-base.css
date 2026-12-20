@@ -85,8 +85,7 @@ body.nw .ini{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid #222222
 body.nw .ini b{width:30px;color:var(--g)}
 body.nw .ini small{margin-left:auto;color:#909090}
 body.nw.full #g,body.nw.full #adm,body.nw.full #ib{display:none}
-body.nw #T{position:fixed;bottom:12px;right:12px;left:12px;max-width:340px;margin-left:auto;display:grid;gap:6px;z-index:100}
-body.nw #T>.w{animation:f .2s}
+/* #T (dice toasts) is styled once, in style.css + responsive.css, for every mode. A copy here out-ranked the phone rules. */
 body.nw .dc{margin:4px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px}
 body.nw .dc i{display:grid;place-items:center;min-width:24px;height:24px;padding:0 4px;font:700 13px/1 Tahoma;border:1px solid var(--b);background:#1c1c1c;border-radius:3px}
 body.nw .dc .mx{color:#969696;border-color:#969696}

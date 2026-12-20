@@ -51,7 +51,7 @@ body.in-battle .ab,body.in-battle .wb{background:#240606;border-color:#7f1d1d}
 body.in-battle .at{background:#300808;border-color:#991b1b;color:#fca5a5}
 .ini{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid #2e1c45}.ini b{width:30px;color:var(--g)}.ini small{margin-left:auto;color:#a78bfa}
 body.full #g,body.full #adm,body.full #ib{display:none}
-#T{position:fixed;bottom:12px;right:12px;left:12px;max-width:340px;margin-left:auto;display:grid;gap:6px;z-index:100}#T>.w{animation:f .2s}@keyframes f{from{opacity:0;transform:translateY(10px)}}
+#T{position:fixed;bottom:12px;right:12px;left:12px;max-width:340px;margin-left:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;z-index:100}#T>.w{animation:f .2s;min-width:0}@keyframes f{from{opacity:0;transform:translateY(10px)}}
 .dc{margin:4px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px}.dc i{display:grid;place-items:center;min-width:24px;height:24px;padding:0 4px;font:700 13px/1 Tahoma;border:1px solid var(--b);background:#2d1245;border-radius:3px}.dc .mx{color:#4ade80;border-color:#4ade80}.dc .mn{color:#f87171;border-color:#f87171}
 body.in-battle .dc i{background:#450a0a}
 .tot{font:28px/1 VT323,monospace;color:var(--g);margin-top:4px}.tot.cr{color:#4ade80}.tot.fl{color:#f87171}

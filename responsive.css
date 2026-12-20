@@ -119,8 +119,7 @@ table td:last-child:has(>[data-a="rs"]){width:calc(var(--roll-w) + 8px);text-ali
   .bar,main{padding-left:max(10px,var(--safe-l));padding-right:max(10px,var(--safe-r))}
   .bar{height:auto;flex-direction:column;align-items:stretch;gap:4px;padding-top:8px;padding-bottom:8px}
   h1{font-size:20px;line-height:1.1}
-  .bar .row{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px;
-    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .bar .row{flex-wrap:wrap;gap:6px;padding-bottom:2px}
   .bar .row::-webkit-scrollbar{display:none}
   .bar .row>*{flex:none;white-space:nowrap}
   .bar .b{min-height:var(--tap-sm)}

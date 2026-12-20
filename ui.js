@@ -32,7 +32,7 @@
   let last = "";
   const labels = { main: ["◉ MAIN", "◉ PRINCIPAL"], combat: ["⚔︎ COMBAT", "⚔︎ COMBATE"], inv: ["▣ ITEMS", "▣ ITENS"], lib: ["▤ LIBRARIES", "▤ BIBLIOTECAS"], session: ["✎ SESSION", "✎ SESSÃO"] };
   setInterval(() => {
-    const nw = document.body.classList.contains("nw") ? 1 : 0;
+    const nw = document.documentElement.lang === "pt-BR" ? 1 : 0;
     nav.querySelectorAll("button").forEach((b) => { const l = labels[b.dataset.t][nw]; if (b.textContent !== l) b.textContent = l; });
     const dt = document.body.classList.contains("dt");
     nav.querySelectorAll('[data-t="inv"]').forEach((b) => (b.hidden = !dt));
