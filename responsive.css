@@ -246,3 +246,36 @@ table td:last-child:has(>[data-a="rs"]){width:calc(var(--roll-w) + 8px);text-ali
   #roll-panel,.rp-caret{transition:none}
   #roll-panel.ping{animation:none}
 }
+
+/* Compact, centered dice-result cards on phones in every mode. */
+@media(max-width:700px){
+  #T{
+    top:calc(var(--safe-t) + 8px);
+    bottom:auto;
+    left:50%;
+    right:auto;
+    width:min(360px,calc(100vw - 24px));
+    max-width:360px;
+    max-height:calc(100dvh - var(--safe-t) - 24px);
+    overflow-y:auto;
+    overflow-x:hidden;
+    transform:translateX(-50%);
+    display:grid;
+    align-content:start;
+    gap:6px;
+    pointer-events:none;
+  }
+  #T>.w{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    justify-self:stretch;
+    pointer-events:auto;
+  }
+  #T>.w>.pd{padding:10px 12px;min-width:0}
+  #T .tot{font-size:clamp(26px,8vw,34px);line-height:1.05;min-width:0}
+  #T .dc{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+  #T .dc i{flex:0 0 auto;min-width:26px;width:auto;height:28px;padding:0 4px;font-size:14px}
+  #T .mt,#T .tb span{min-width:0;overflow-wrap:anywhere}
+}
