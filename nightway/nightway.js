@@ -386,5 +386,5 @@ ${stats(c)}`
       mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); });
     });
   }
-  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
+  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, action: act, STATS: K, MIN, MAX, BASE_STAT };
 })();
