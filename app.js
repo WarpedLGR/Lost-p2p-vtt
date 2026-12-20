@@ -843,6 +843,13 @@ function normalizeEnemies(list) {
     };
   });
 }
+/* initiative list: the ROUND/INIT badge collapses it up and down */
+function iniToggle(force) {
+  const min = force === undefined ? !document.body.classList.contains("ini-min") : !!force;
+  document.body.classList.toggle("ini-min", min);
+  const b = $("#rd-badge");
+  if (b) b.setAttribute("aria-expanded", String(!min));
+}
 function renderPublicInitiative() {
   const el = $("#shared-initiative");
   if (!el) return;
@@ -862,7 +869,7 @@ function renderPublicInitiative() {
       return `<div class="ini${phase}${o.id ? "" : " foe"}"><b>${Number(o.t) || 0}</b><span>${active ? "► " : ""}${i + 1}. ${esc(o.n || "Combatant")}${o.id ? (o.p ? " <small>(acts first)</small>" : "") : " <small>(enemy)</small>"}</span><small>${dice.length ? "[" + dice.join("+") + "]" : ""}${bonus ? sg(bonus) : ""}</small></div>`;
     })
     .join("");
-  el.innerHTML = `<div class="tb"><span>⚔︎ SHARED INITIATIVE</span><span class="chip">${BT.on ? `ROUND ${Number(BT.round) || 1}` : "ROLL COMPLETE"}</span></div><div class="pd"><div class="mt">${BT.on ? `Current turn: <b>${esc(current?.n || "—")}</b> · Turn ${Number(BT.i) + 1}/${order.length}` : "Latest initiative results · visible to all players"}</div><h3>INITIATIVE ORDER</h3>${rows}</div>`;
+  el.innerHTML = `<div class="tb"><span>⚔︎ SHARED INITIATIVE</span><span class="row" style="gap:4px"><span class="chip">${BT.on ? `ROUND ${Number(BT.round) || 1}` : "ROLL COMPLETE"}</span><button class="b s" data-a="iniopen" title="Open the full battle panel">PANEL</button></span></div><div class="pd"><div class="mt">${BT.on ? `Current turn: <b>${esc(current?.n || "—")}</b> · Turn ${Number(BT.i) + 1}/${order.length}` : "Latest initiative results · visible to all players"}</div><h3>INITIATIVE ORDER</h3>${rows}</div>`;
   el.classList.remove("hid");
 }
 
@@ -876,6 +883,7 @@ function render() {
   rdBadge.classList.toggle("hid", !BT.on && !hasInitiative);
   rdBadge.querySelector("span:first-child").textContent = BT.on ? "ROUND" : "INIT";
   $("#rd-num").textContent = BT.on ? BT.round : BT.order?.length || 0;
+  if (rdBadge.offsetHeight) document.documentElement.style.setProperty("--rd-h", rdBadge.offsetHeight + "px");
   renderSidebars();
   const libraryScene =
     WORKSPACE === "library-scene" &&
@@ -1438,6 +1446,10 @@ const TG = [
       )
       .join("")}</div>`;
 const XP = {
+  iniopen: () => {
+    $("#ib").classList.toggle("hid");
+    bpanel();
+  },
     vital: (t) => lostAdjustVital(t.dataset.i, t.dataset.k, +t.dataset.d),
     x: (t) => { t.closest(".w").remove(); toastBar(); },
     tclr: () => { $("#T").replaceChildren(); },
@@ -2157,7 +2169,7 @@ document.addEventListener("click", async (e) => {
     libEntry = e.target.closest("[data-open-libchar]");
   if (b) {
     ping("click");
-    XA.init();
+    iniToggle();
     return;
   }
   if (libEntry && !t) {

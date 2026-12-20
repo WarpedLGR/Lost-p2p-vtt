@@ -10,16 +10,16 @@
 /* ---- tokens (also replaces the amber/purple vars the base theme leaks in) -- */
 body.dt,body.dt.in-battle{
   --fg:#e6e6e6;--dim:#a6a6a6;--line:#8c8c8c;--faint:#4a4a4a;--px:#1c1c1c;--red:#d8232c;--redt:#ff5d65;
-  --a:#e6e6e6;--b:#8c8c8c;--d:#4a4a4a;--g:#fff;--k:#000}
+  --a:#e6e6e6;--b:#8c8c8c;--d:#4a4a4a;--g:#fff;--k:#000;--yl:#ffd400}
 
 /* ---- base ---------------------------------------------------------------- */
 body.dt,body.dt *{border-radius:0!important;text-shadow:none!important;font-weight:400!important}
 body.dt :not(.im):not(.im *):not(img){background-image:none!important}
 body.dt{background:#000!important;color:var(--fg);font:20px/1.25 VT323,monospace;scrollbar-color:var(--line) #000}
 body.dt *{scrollbar-width:thin;scrollbar-color:var(--line) #000}
-body.dt ::selection{background:#fff;color:#000}
+body.dt ::selection{background:var(--yl);color:#000}
 body.dt .crt{display:none}                       /* scanlines fight pixel text; the grid is the backdrop */
-body.dt :focus-visible{outline:3px dashed #fff!important;outline-offset:3px}
+body.dt :focus-visible{outline:3px dashed var(--yl)!important;outline-offset:3px}
 body.dt ::placeholder{color:var(--dim)}
 body.dt .mt,body.dt .e0,body.dt .side-empty{color:var(--dim)!important;font-size:17px}
 body.dt label{font:16px/1.2 VT323,monospace;letter-spacing:1px;color:var(--dim);margin-top:8px}
@@ -35,8 +35,8 @@ body.dt.in-battle h1::after{content:" ■ COMBAT";font:10px "Press Start 2P",mon
 body.dt .w{background:#000!important;color:var(--fg)!important;border:2px solid var(--line)!important;box-shadow:4px 4px 0 var(--px)!important;backdrop-filter:none}
 body.dt .tb{background:#000!important;color:var(--fg)!important;border:0!important;border-bottom:2px solid var(--line)!important;
   font:10px/1.5 "Press Start 2P",monospace!important;letter-spacing:0;padding:8px 10px;min-height:38px}
-body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb{background:var(--fg)!important;color:#000!important}
-body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb .mt{color:#333!important}
+body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb{background:#000!important;color:var(--yl)!important;border-bottom-color:var(--yl)!important}
+body.dt :is(#workspace,#roll-panel,#shared-initiative,#v,#dt-team)>.tb .mt{color:var(--dim)!important}
 body.dt .pd{background:transparent!important;border:0!important;color:var(--fg)!important;padding:12px}
 body.dt .wi{background:#000!important;border:2px solid var(--faint)!important}
 body.dt h3,body.dt .nwhead{font:10px/1.5 "Press Start 2P",monospace!important;letter-spacing:0;color:var(--dim);
@@ -45,7 +45,7 @@ body.dt .nwhead{color:var(--fg);border-bottom-color:var(--line)}
 body.dt :is(.nwslot,.ab,.wb,.sl,.side-enemy,.library-entry,.at,.fx-card,.specialty-info,.class-specialty,.player-lock-row,.nwstat){
   background:#000!important;border:2px solid var(--faint)!important;color:var(--fg)!important}
 body.dt .sl.e{border-style:dashed!important;color:var(--dim)!important}
-body.dt .library-entry:hover,body.dt .fx-card.active{border-color:#fff!important}
+body.dt .library-entry:hover,body.dt .fx-card.active{border-color:var(--yl)!important}
 body.dt :is(td,th){font-size:19px;border-bottom:2px dotted var(--faint)!important;color:var(--fg)}
 body.dt th{color:var(--dim)}
 
@@ -53,12 +53,12 @@ body.dt th{color:var(--dim)}
 body.dt .b{font:19px/1 VT323,monospace!important;letter-spacing:1px;background:#000!important;color:var(--fg)!important;
   border:2px solid var(--line)!important;box-shadow:3px 3px 0 var(--px)!important;min-height:36px;padding:2px 10px;justify-content:center}
 body.dt .b:where(.s:not(.am):not(.rd):not(.on)){border-color:var(--faint)!important;color:var(--dim)!important;min-height:30px}
-body.dt .b.am{background:var(--fg)!important;color:#000!important;border-color:#fff!important;box-shadow:3px 3px 0 var(--faint)!important}
+body.dt .b.am{background:#000!important;color:var(--yl)!important;border-color:var(--yl)!important;box-shadow:3px 3px 0 var(--faint)!important}
 body.dt .b.rd{border-color:var(--red)!important;color:var(--redt)!important}
 body.dt .b:is([data-a="rs"],[data-a="rw"],[data-a="nw"][data-op="roll"],[data-a="nw"][data-op="pericia"],[data-a="nw"][data-op="skill"],[data-a="nw"][data-op="hit"],[data-a="nw"][data-op="dmg"]){
-  border-color:#fff!important;color:#fff!important;box-shadow:3px 3px 0 var(--faint)!important}
-body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:var(--fg)!important;color:#000!important;border-color:var(--fg)!important}
-body.dt .b.am:hover{background:#fff!important}
+  border-color:var(--yl)!important;color:var(--yl)!important;box-shadow:3px 3px 0 var(--faint)!important}
+body.dt .b:hover,body.dt .b.on,body.dt .b[aria-pressed=true]{background:#000!important;color:var(--yl)!important;border-color:var(--yl)!important;box-shadow:inset 0 0 0 2px var(--yl),3px 3px 0 var(--faint)!important}
+body.dt .b.am:hover{background:#000!important}
 body.dt .b.rd:hover{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
 body.dt .b:active{transform:translate(2px,2px)!important;box-shadow:1px 1px 0 var(--px)!important;filter:none}
 body.dt .b:disabled{opacity:.4;border-style:dotted!important;box-shadow:none!important;cursor:not-allowed}
@@ -68,7 +68,7 @@ body.dt .nwsc .b{width:auto!important;min-width:44px;padding:0 8px!important;whi
 /* ---- fields --------------------------------------------------------------- */
 body.dt :is(input,select,textarea){background:#000!important;color:#fff!important;border:2px solid var(--line)!important;
   box-shadow:none!important;font:20px/1.2 VT323,monospace!important;padding:4px 8px;min-height:40px}
-body.dt :is(input,select,textarea):focus{border-color:#fff!important}
+body.dt :is(input,select,textarea):focus{border-color:var(--yl)!important}
 body.dt input[type=color]{width:64px;height:40px;padding:2px}
 body.dt .dtf{display:grid;gap:4px;margin:8px 0}
 body.dt .dtf label{font:16px VT323,monospace;color:var(--dim)}
@@ -87,47 +87,47 @@ body.dt .nwv{font:14px "Press Start 2P",monospace!important;color:#fff;min-width
 body.dt .nwsn b,body.dt .nm{font:22px/1.1 VT323,monospace!important;letter-spacing:1px;color:#fff}
 body.dt .th,body.dt .im{border:2px solid var(--line)!important;background:#000}
 body.dt .nw-notch,body.dt [class*="notch"]{border:2px solid var(--line)!important;background:#000!important;outline:0!important;box-shadow:none!important}
-body.dt .nw-notch.on{background:var(--fg)!important}
+body.dt .nw-notch.on{background:#000!important;border-color:var(--yl)!important;box-shadow:inset 0 0 0 3px var(--yl)!important}
 
 /* ---- character cards & initiative ----------------------------------------- */
 body.dt .card{background:#000!important;border:2px solid var(--line)!important;box-shadow:4px 4px 0 var(--px)!important;transition:none}
-body.dt .card:hover{border-color:#fff!important;transform:none!important}
+body.dt .card:hover{border-color:var(--yl)!important;transform:none!important}
 body.dt .card[style*="--dt-c"]{border-color:var(--dt-c)!important;box-shadow:4px 4px 0 var(--dt-c)!important}
 body.dt .card[style*="--dt-c"] .tb{color:var(--dt-c)!important}
 body.dt .card.now{outline:3px solid var(--red);outline-offset:3px}
 body.dt .ini{border-bottom:2px dotted var(--faint);padding:4px 6px;font-size:20px}
 body.dt .ini b{color:#fff}body.dt .ini small{color:var(--dim)}
-body.dt .ini.now{background:var(--fg)!important;color:#000!important}
-body.dt .ini.now :is(b,small){color:#000}
+body.dt .ini.now{background:#000!important;color:var(--yl)!important;box-shadow:inset 0 0 0 2px var(--yl)}
+body.dt .ini.now :is(b,small){color:var(--yl)}
 body.dt .ini.done{opacity:.55}
 body.dt .dtsw{display:inline-block;width:32px;height:20px;border:2px solid var(--line)}
 body.dt [data-k="san"],body.dt #ds{display:none!important}
 
 /* ---- rolls: dice, totals, log, dock ---------------------------------------- */
 body.dt .tot{font:40px/1 VT323,monospace!important;color:#fff}
-body.dt .tot.cr{background:var(--fg);color:#000;display:inline-block;padding:0 8px}
+body.dt .tot.cr{background:#000;color:var(--yl);display:inline-block;padding:0 8px;box-shadow:inset 0 0 0 2px var(--yl)}
 body.dt .tot.fl{color:var(--redt)}
 body.dt .dc{font-size:18px}
 body.dt .dc i{font:18px/1 VT323,monospace!important;background:#000!important;border:2px solid var(--line);color:var(--fg)}
-body.dt .dc .mx{background:#fff!important;color:#000;border-color:#fff}
+body.dt .dc .mx{background:#000!important;color:var(--yl);border-color:var(--yl)}
 body.dt .dc .mn{color:var(--redt);border-color:var(--red)}
 body.dt #L{font:19px/1.25 VT323,monospace!important}
 body.dt .lg{border-bottom:2px dotted var(--faint)}
 body.dt .lg b.o{color:#fff}
 body.dt #rd-badge{background:#000!important;border:2px solid var(--red)!important;color:#fff;box-shadow:4px 4px 0 var(--red)!important;font:22px VT323,monospace}
 body.dt #rd-badge .num,body.dt #rd-num{color:#fff;font-size:32px}
-body.dt #dock{background:#000!important;border-top:3px solid var(--line);box-shadow:none}
+body.dt #dock{background:#000!important;border-top:3px solid var(--yl);box-shadow:none}
 body.dt.in-battle #dock{border-top-color:var(--red)}
 body.dt #dock .b{font-size:17px!important}
 body.dt #dock .dr-tot{font:38px/1 VT323,monospace;color:#fff}
 body.dt #dock .dr-line{font:18px/16px VT323,monospace}
 body.dt #dock .dr-tag{font:10px/14px "Press Start 2P",monospace;color:var(--dim);letter-spacing:0}
-body.dt #dock[data-fx="cr"] #dock-roll{background:var(--fg)!important;border-color:#fff!important;box-shadow:none!important}
-body.dt #dock[data-fx="cr"] :is(.dr-tot,.dr-tag,.dr-line,.dr-car){color:#000}
+body.dt #dock[data-fx="cr"] #dock-roll{background:#000!important;border-color:var(--yl)!important;box-shadow:inset 0 0 0 2px var(--yl)!important}
+body.dt #dock[data-fx="cr"] :is(.dr-tot,.dr-tag,.dr-line,.dr-car){color:var(--yl)}
 body.dt #dock[data-fx="fl"] #dock-roll{border-color:var(--red)!important;box-shadow:inset 0 0 0 1px var(--red)!important}
 body.dt #dock[data-fx="fl"] :is(.dr-tot,.dr-tag){color:var(--redt)}
 body.dt #qr{background:#000;border:2px solid var(--line);box-shadow:4px 4px 0 var(--px)}
-body.dt .qr-h{background:var(--fg);color:#000;font:10px "Press Start 2P",monospace}
+body.dt .qr-h{background:#000;color:var(--yl);border-bottom:2px solid var(--yl);font:10px "Press Start 2P",monospace}
 body.dt .qr-n{font:19px/1 VT323,monospace}body.dt .qr-f{font:16px VT323,monospace;color:var(--dim)}
 
 /* ---- tabs, team panel, login gate ------------------------------------------ */
@@ -211,3 +211,10 @@ body.dt::after{
 @keyframes dtgridf{to{transform:translate(80px,48px)}}
 @media(max-width:700px){body.dt::after{display:none}}   /* phones: one layer only */
 @media (prefers-reduced-motion:reduce){body.dt::before,body.dt::after{animation:none}}
+
+/* ---- initiative list (slim, above the INIT badge) --------------------------- */
+body.dt #shared-initiative{border-left-color:var(--yl)!important}
+body.dt #shared-initiative>.tb{border-bottom:0!important;color:var(--dim)!important}
+body.dt #rd-badge{border-color:var(--yl)!important;box-shadow:4px 4px 0 var(--faint)!important}
+body.dt.in-battle #rd-badge{border-color:var(--red)!important;box-shadow:4px 4px 0 var(--red)!important}
+body.dt .ini.next{border-left:3px dashed var(--yl)}

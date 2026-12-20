@@ -106,7 +106,7 @@ h1{text-shadow:0 0 6px #b400ff88}
     background:#120a1a;border-top:2px solid var(--b);box-shadow:0 -6px 20px #000c;
     box-sizing:border-box}
   body.nw #dock{background:#101010}
-  body.dt #dock{background:#000;border-top:3px solid #fff}
+  body.dt #dock{background:#000;border-top:3px solid var(--yl)}
   body:has(#auth-gate[style*="grid"]) #dock{display:none}
   #dock .b{height:52px;min-height:52px;flex-direction:column;justify-content:center;gap:2px;padding:2px;
     font-size:var(--fs-0);line-height:1.1;letter-spacing:.5px;white-space:nowrap}
@@ -199,19 +199,30 @@ h1{text-shadow:0 0 6px #b400ff88}
 body[data-tab=inv] :is(#adm,#ib,#lt,#workspace,#g,#v,#shared-initiative,#enemy-sidebar,#library-sidebar){display:none!important}
 body:not([data-tab=inv]) #dt-team{display:none!important}
 
-/* ---- 12. DESKTOP: initiative = tiny corner list (bottom-left; dice use bottom-right) ----
-   Same element the app already fills, just pulled out of the page flow. Phones keep it inline. */
+/* ---- 12. INITIATIVE: slim list floating directly above the INIT/ROUND badge ----------
+   Click the badge to fold it away / bring it back (body.ini-min). Phones keep it inline. */
+#rd-badge::after{content:"\25BE";font-size:14px;opacity:.7;margin-left:2px}
+body.ini-min #rd-badge::after{content:"\25B4"}
+body.ini-min #shared-initiative .pd{display:none}
 @media(min-width:701px){
+  body #main{contain:none}   /* nightway.css makes <main> a containing block, which would pin this list inside the page instead of the screen */
   body[data-tab] #shared-initiative:not(.hid){display:block!important}
-  #shared-initiative{position:fixed;left:max(12px,var(--safe-l));bottom:76px;z-index:30;margin:0;
-    width:210px;max-height:min(46vh,340px);overflow:auto;font-size:var(--fs-1)}
-  #shared-initiative .tb{min-height:28px;padding:3px 8px;gap:6px}
+  #shared-initiative{position:fixed;left:max(14px,var(--safe-l));bottom:calc(var(--rd-h,64px) + 24px);z-index:30;margin:0;
+    width:196px;max-height:min(46vh,340px);overflow:auto;font-size:var(--fs-1);
+    background:#000c!important;border:0!important;border-left:2px solid var(--b)!important;box-shadow:none!important;
+    transform-origin:bottom left;transition:opacity .18s,transform .18s,visibility .18s}
+  body.ini-min #shared-initiative{opacity:0;transform:translateY(14px) scale(.96);visibility:hidden;pointer-events:none}
+  body.ini-min #shared-initiative .pd{display:block}
+  #shared-initiative .tb{min-height:0;padding:4px 8px;gap:6px;background:transparent!important;border:0!important;color:var(--dim)!important}
   #shared-initiative .tb>span:first-child{font-size:0}
-  #shared-initiative .tb>span:first-child::before{content:"⚔︎ ORDER";font-size:var(--fs-0)}
-  #shared-initiative .tb .chip{margin:0}
-  #shared-initiative .pd{padding:4px 8px}
+  #shared-initiative .tb>span:first-child::before{content:"ORDER";font-size:var(--fs-0);letter-spacing:2px}
+  #shared-initiative .tb,#shared-initiative .tb .row{flex-wrap:nowrap;align-items:center}
+  #shared-initiative .tb .chip{display:none}          /* the badge below already says ROUND n / INIT */
+  #shared-initiative .pd h3{display:none}
+  #shared-initiative .tb .b{min-height:0;height:20px;padding:0 6px;font-size:var(--fs-0)!important;box-shadow:none!important}
+  #shared-initiative .pd{padding:0 6px 6px}
   #shared-initiative .pd>.mt{display:none}
-  #shared-initiative .ini{gap:6px;padding:2px 4px;font-size:var(--fs-1)}
+  #shared-initiative .ini{gap:6px;padding:2px 4px;font-size:var(--fs-1);border-bottom:0!important}
   #shared-initiative .ini b{width:24px;flex:none;text-align:right}
   #shared-initiative .ini>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #shared-initiative .ini small{display:none}
