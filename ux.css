@@ -178,3 +178,12 @@ h1{text-shadow:0 0 6px #b400ff88}
 #adm.min .adm-extra{display:none!important}
 #adm .tb .row{gap:4px}
 #adm-more{min-width:9ch;justify-content:center}
+
+/* Roll pop-ups: the stack can never outgrow the viewport, so every ✕ stays reachable.
+   Each pop-up scrolls its own body; the stack scrolls if it is still too tall (short/landscape screens). */
+#T{max-height:calc(100dvh - 24px - var(--safe-t,0px) - var(--safe-b,0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:end}
+#T>.w{flex-shrink:0}
+#T>.w>.pd{max-height:min(34vh,280px);overflow-y:auto}
+#T>.w>.tb{position:sticky;top:0;z-index:1}
+@media(max-width:700px){#T{align-content:start;max-height:calc(100dvh - 16px - var(--safe-t,0px) - var(--dock-h,64px))}}
+#T>.tclr{pointer-events:auto;position:sticky;top:0;z-index:2;justify-self:end;flex-shrink:0;min-height:36px}

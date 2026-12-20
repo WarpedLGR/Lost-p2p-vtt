@@ -477,6 +477,18 @@ function R(value) {
     s = d.reduce((a, x) => a + x, 0);
   return { f: p.f, d, z: p.z, s, b: p.b, t: s + p.b, lo: p.n + p.b, hi: p.n * p.z + p.b };
 }
+/* sticky "close all" bar: with 2+ pop-ups it is always on screen, so none can get stranded off-screen */
+function toastBar() {
+  const B = $("#T"), n = B.querySelectorAll(":scope > .w").length;
+  let bar = B.querySelector(":scope > .tclr");
+  if (n < 2) return bar && bar.remove();
+  if (!bar) {
+    bar = document.createElement("button");
+    bar.type = "button"; bar.className = "b s rd tclr"; bar.dataset.a = "tclr";
+    B.prepend(bar);
+  }
+  bar.textContent = "✕ CLOSE ALL (" + n + ")";
+}
 function T(who, title, inner, log) {
   const d = document.createElement("div"),
     L = $("#L"),
@@ -484,8 +496,9 @@ function T(who, title, inner, log) {
   d.className = "w";
   d.innerHTML = `<div class="tb"><span>⚄ ${esc(who)} · ${esc(title)}</span><button class="b s rd" data-a="x">✕</button></div><div class="pd">${inner}</div>`;
   B.append(d);
-  while (B.children.length > 4) B.firstChild.remove();
-  setTimeout(() => d.remove(), 9000);
+  while (B.querySelectorAll(":scope > .w").length > 4) B.querySelector(":scope > .w").remove();
+  setTimeout(() => { d.remove(); toastBar(); }, 9000);
+  toastBar();
   L.querySelector(".e0")?.remove();
   L.insertAdjacentHTML(
     "afterbegin",
@@ -1426,7 +1439,8 @@ const TG = [
       .join("")}</div>`;
 const XP = {
     vital: (t) => lostAdjustVital(t.dataset.i, t.dataset.k, +t.dataset.d),
-    x: (t) => t.closest(".w").remove(),
+    x: (t) => { t.closest(".w").remove(); toastBar(); },
+    tclr: () => { $("#T").replaceChildren(); },
     clr: () => ($("#L").innerHTML = '<div class="e0">— No rolls recorded in this session —</div>'),
     snd: (t) => {
       son = !son;
@@ -2176,6 +2190,12 @@ document.addEventListener("click", async (e) => {
     }
 });
 document.addEventListener("keydown", (e) => {
+  // Escape dismisses the newest roll pop-up (hold Shift to clear them all)
+  if (e.key === "Escape") {
+    const B = $("#T"), pops = B ? [...B.children] : [];
+    const ws = pops.filter((x) => x.classList.contains("w"));
+    if (ws.length) { (e.shiftKey ? ws : [ws[ws.length - 1]]).forEach((x) => x.remove()); toastBar(); }
+  }
   const item = e.target.closest?.("[data-open-libchar]");
   if (item && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
