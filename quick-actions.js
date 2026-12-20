@@ -254,9 +254,9 @@
   style.textContent = `
     @media (min-width:701px) {
       #dock.qa-global-dock {
-        display:grid!important; grid-template-columns:74px 74px minmax(0,1fr); gap:6px;
+        display:grid!important; grid-template-columns:74px 74px; gap:6px;
         position:fixed; right:14px; bottom:14px; left:auto; z-index:75;
-        width:min(500px,calc(100vw - 28px)); min-height:58px; padding:6px;
+        width:170px; min-height:58px; padding:6px;
         box-sizing:border-box; background:#120a1a; border:1px solid var(--b);
         border-top:2px solid var(--b); border-radius:10px; box-shadow:0 6px 24px #000c;
       }
