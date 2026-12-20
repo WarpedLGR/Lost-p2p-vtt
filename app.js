@@ -2192,7 +2192,7 @@ document.addEventListener("click", async (e) => {
     lastOnce.key = key; lastOnce.t = now;
   }
   ping("click");
-  const f = XP[t.dataset.a] || (t.dataset.a === "nw" && typeof NW !== "undefined" && NW.action) || (admin && XA[t.dataset.a]);
+  const f = XP[t.dataset.a] || (admin && XA[t.dataset.a]);
   if (f)
     try {
       await f(t);
