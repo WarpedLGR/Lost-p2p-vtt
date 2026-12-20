@@ -148,14 +148,29 @@
   if (L) new MutationObserver(syncRoll).observe(L, { childList: true });
   syncRoll();
 
+
+  /* ---------- roll popups: always closable ---------- */
+  if (panel && rollBtn) {
+    var closeB = el("button", { type: "button", className: "b rp-close", textContent: "✕" });
+    closeB.setAttribute("aria-label", "Close roll history");
+    closeB.onclick = function () { if (panel.classList.contains("open")) rollBtn.click(); syncAria(); };
+    var tb = panel.querySelector(".tb"); if (tb) tb.append(closeB);
+    document.addEventListener("pointerdown", function (e) {      // tap outside the sheet closes it
+      if (mq.matches && panel.classList.contains("open") && !panel.contains(e.target) && !dock.contains(e.target) && !qr.contains(e.target)) { rollBtn.click(); syncAria(); }
+    });
+  }
+  if (T) T.addEventListener("click", function (e) {              // tap a dice toast anywhere to dismiss it
+    var w = e.target.closest && e.target.closest("#T>.w");
+    if (w && !e.target.closest("[data-a]")) w.remove();
+  });
+
   /* ---------- keep the sheet button honest ---------- */
   var ws = $("#workspace-tools"), v = $("#v");
   var mo = new MutationObserver(refreshSheetBtn);
   if (ws) mo.observe(ws, { childList: true, subtree: true });
   if (v) mo.observe(v, { childList: true, attributes: true, attributeFilter: ["class"] });
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-auth-action]")) setTimeout(refreshSheetBtn, 300); });
-  setInterval(function () { if (!document.hidden) refreshSheetBtn(); }, 1500);   // role changes (admin/player) are not DOM events
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshSheetBtn(); });
+  setInterval(refreshSheetBtn, 1500);          // role changes (admin/player) are not DOM events
   refreshSheetBtn();
   if (mq.addEventListener) mq.addEventListener("change", function () { closeQuick(); });
 })();

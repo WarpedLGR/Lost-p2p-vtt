@@ -187,6 +187,11 @@ body.dt .nw-vitals .lb span:last-child{font:24px/1 VT323,monospace;color:#fff;mi
 body.dt .nw-vitals .dttp{height:14px;margin:0;border:0!important;background:#0b3a0b}
 body.dt .nw-vitals .dttp i:not(.im):not(.im *):not(img){background-color:#1fdc1f!important;background-image:none!important;transition:width .25s steps(5)}
 
+/* ---- sheet portrait ------------------------------------------------------------ */
+body.dt .dt-im{width:128px;height:128px;max-width:none;margin:0 0 10px;border:2px solid var(--line)!important;background:#000}
+body.dt .im>span,body.dt .th>span{color:var(--dim);font-size:14px;text-align:center}
+@media(max-width:700px){body.dt .dt-im{width:96px;height:96px}}
+
 /* ---- backdrop: two parallax layers of thin red rhombus lines --------------- */
 /* DELTATWIST backdrop: pure black with two layers of thin red rhombus lines drifting diagonally (parallax).
    ::before = back layer: smaller tile, darker, slower. ::after = front layer: larger tile, brighter, faster.

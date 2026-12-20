@@ -198,3 +198,22 @@ h1{text-shadow:0 0 6px #b400ff88}
 #ui-tabs .b[hidden]{display:none!important}
 body[data-tab=inv] :is(#adm,#ib,#lt,#workspace,#g,#v,#shared-initiative,#enemy-sidebar,#library-sidebar){display:none!important}
 body:not([data-tab=inv]) #dt-team{display:none!important}
+
+/* ---- 12. DESKTOP: initiative = tiny corner list (bottom-left; dice use bottom-right) ----
+   Same element the app already fills, just pulled out of the page flow. Phones keep it inline. */
+@media(min-width:701px){
+  body[data-tab] #shared-initiative:not(.hid){display:block!important}
+  #shared-initiative{position:fixed;left:max(12px,var(--safe-l));bottom:76px;z-index:30;margin:0;
+    width:210px;max-height:min(46vh,340px);overflow:auto;font-size:var(--fs-1)}
+  #shared-initiative .tb{min-height:28px;padding:3px 8px;gap:6px}
+  #shared-initiative .tb>span:first-child{font-size:0}
+  #shared-initiative .tb>span:first-child::before{content:"⚔︎ ORDER";font-size:var(--fs-0)}
+  #shared-initiative .tb .chip{margin:0}
+  #shared-initiative .pd{padding:4px 8px}
+  #shared-initiative .pd>.mt{display:none}
+  #shared-initiative .ini{gap:6px;padding:2px 4px;font-size:var(--fs-1)}
+  #shared-initiative .ini b{width:24px;flex:none;text-align:right}
+  #shared-initiative .ini>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #shared-initiative .ini small{display:none}
+  #shared-initiative .ini.foe>span{font-style:italic}
+}
