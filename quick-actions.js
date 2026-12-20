@@ -27,24 +27,81 @@
   var ownCharacterButton = function () { return $('[data-a="mycharacter"]'); };
 
   function groupsForMode() {
-    var stats = {
-      title: "QUICK STATS",
-      selector: '#v [data-a="rs"],#v [data-a="nw"][data-op="roll"]'
-    };
-    if (isDelta()) return [
-      stats
-    ];
-    if (isNightway()) return [
-      stats,
-      { title: "QUICK ABILITY", selector: '#v [data-a="nw"][data-op="skill"]' },
-      { title: "QUICK WEAPON", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' },
-      { title: "QUICK SKILL", selector: '#v [data-a="nw"][data-op="pericia"]' }
-    ];
-    return [
-      stats,
-      { title: "QUICK ABILITY", selector: '#v [data-a="ua"]' },
-      { title: "QUICK WEAPON", selector: '#v [data-a="rw"]' }
-    ];
+    var statsSelector = isDelta() || isNightway()
+      ? '#v [data-a="nw"][data-op="roll"]'
+      : '#v [data-a="rs"]';
+    var groups = [{ title: "QUICK STATS", tab: "main", selector: statsSelector }];
+    if (isDelta()) return groups;
+    if (isNightway()) return groups.concat([
+      { title: "QUICK ABILITY", tab: "cmb", selector: '#v [data-a="nw"][data-op="skill"]' },
+      { title: "QUICK WEAPON", tab: "cmb", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' },
+      { title: "QUICK SKILL", tab: "cmb", selector: '#v [data-a="nw"][data-op="pericia"]' }
+    ]);
+    return groups.concat([
+      { title: "QUICK ABILITY", tab: "cmb", selector: '#v [data-a="ua"]' },
+      { title: "QUICK WEAPON", tab: "cmb", selector: '#v [data-a="rw"]' }
+    ]);
+  }
+
+  function selectTab(tab, done) {
+    var sheet = $("#v");
+    var button = sheet && sheet.querySelector('[data-a="tab"][data-k="' + tab + '"]');
+    if (button && !button.classList.contains("on")) {
+      button.click();
+      window.setTimeout(done, 100);
+    } else {
+      window.setTimeout(done, 0);
+    }
+  }
+
+  function captureActions(group) {
+    return Array.prototype.slice.call(document.querySelectorAll(group.selector))
+      .filter(function (button) {
+        return !button.disabled && button.getAttribute("aria-disabled") !== "true";
+      })
+      .map(function (button) {
+        var identity = {};
+        ["a", "op", "k", "i"].forEach(function (key) {
+          if (button.dataset[key] !== undefined) identity[key] = button.dataset[key];
+        });
+        return {
+          title: group.title,
+          tab: group.tab,
+          selector: group.selector,
+          identity: identity,
+          name: actionName(button),
+          detail: clean(button.textContent) || group.title
+        };
+      });
+  }
+
+  function collectAllActions(done) {
+    var groups = groupsForMode(), result = [], index = 0;
+    function next() {
+      if (index >= groups.length) {
+        selectTab("main", function () { done(result); });
+        return;
+      }
+      var group = groups[index++];
+      selectTab(group.tab, function () {
+        var actions = captureActions(group);
+        result.push({ title: group.title, actions: actions });
+        next();
+      });
+    }
+    next();
+  }
+
+  function findCurrentAction(action) {
+    var candidates = document.querySelectorAll(action.selector);
+    for (var i = 0; i < candidates.length; i++) {
+      var button = candidates[i], match = true;
+      Object.keys(action.identity).forEach(function (key) {
+        if (button.dataset[key] !== action.identity[key]) match = false;
+      });
+      if (match && !button.disabled) return button;
+    }
+    return null;
   }
 
   function actionName(button) {
@@ -58,30 +115,32 @@
     return clean(heading && heading.textContent) || clean(button.textContent) || "Roll";
   }
 
-  function makeActionButton(original, groupTitle) {
+  function makeActionButton(action) {
     var button = document.createElement("button");
     button.type = "button";
     button.className = "b qa-action";
     var name = document.createElement("span");
     name.className = "qa-action-name";
-    name.textContent = actionName(original);
+    name.textContent = action.name;
     var detail = document.createElement("span");
     detail.className = "qa-action-detail";
-    detail.textContent = clean(original.textContent) || groupTitle;
+    detail.textContent = action.detail;
     button.append(name, detail);
     button.addEventListener("click", function () {
-      // Re-check before dispatch: renders can replace the sheet while the panel is open.
-      if (!original.isConnected || original.disabled) {
-        renderPanel();
-        return;
-      }
-      original.click();
-      closePanel(false);
+      selectTab(action.tab, function () {
+        var original = findCurrentAction(action);
+        if (!original) {
+          renderPanel();
+          return;
+        }
+        original.click();
+        closePanel(false);
+      });
     });
     return button;
   }
 
-  function renderPanel() {
+  function renderPanel(groups) {
     panel.replaceChildren();
     var mode = isDelta() ? "DELTATWIST" : isNightway() ? "NIGHTWAY" : "LOST";
     var header = document.createElement("div");
@@ -97,7 +156,6 @@
     header.append(title, close);
     panel.append(header);
 
-    var sheet = $("#v");
     if (!isOpen()) {
       var missing = document.createElement("div");
       missing.className = "qa-empty";
@@ -108,16 +166,13 @@
       return;
     }
 
-    groupsForMode().forEach(function (group) {
+    (groups || []).forEach(function (group) {
       var section = document.createElement("section");
       section.className = "qa-section";
       var heading = document.createElement("h3");
       heading.textContent = group.title;
       section.append(heading);
-      var actions = Array.prototype.slice.call(document.querySelectorAll(group.selector)).filter(function (button) {
-        return !button.disabled && button.getAttribute("aria-disabled") !== "true";
-      });
-      if (!actions.length) {
+      if (!group.actions.length) {
         var empty = document.createElement("div");
         empty.className = "qa-empty";
         empty.textContent = "No " + group.title.toLowerCase().replace("quick ", "") + " actions available on this character.";
@@ -125,8 +180,8 @@
       } else {
         var grid = document.createElement("div");
         grid.className = "qa-grid";
-        actions.slice(0, 60).forEach(function (original) {
-          grid.append(makeActionButton(original, group.title));
+        group.actions.slice(0, 60).forEach(function (action) {
+          grid.append(makeActionButton(action));
         });
         section.append(grid);
       }
@@ -134,10 +189,10 @@
     });
   }
 
-  function showPanel() {
+  function showPanel(groups) {
     if (rollPanel) rollPanel.classList.remove("open");
     if (rollToggle) rollToggle.setAttribute("aria-expanded", "false");
-    renderPanel();
+    renderPanel(groups);
     panel.hidden = false;
     quick.setAttribute("aria-expanded", "true");
     var first = $(".qa-action", panel) || $(".qa-header .b", panel);
@@ -153,26 +208,15 @@
   function prepareAndShow() {
     var attempts = 0;
     function check() {
-      var sheet = $("#v");
       if (isOpen()) {
-        // Combat is where the real LOST and NIGHTWAY ability/weapon/skill buttons live.
-        // DELTATWIST's stat dice are already present in its single-sheet view.
-        if (!isDelta()) {
-          var combatTab = sheet && $('[data-a="tab"][data-k="cmb"]', sheet);
-          if (combatTab && !combatTab.classList.contains("on")) {
-            combatTab.click();
-            window.setTimeout(showPanel, 90);
-            return;
-          }
-        }
-        showPanel();
+        collectAllActions(function (groups) { showPanel(groups); });
         return;
       }
       if (attempts++ < 8) {
         window.setTimeout(check, 120);
         return;
       }
-      showPanel();
+      showPanel([]);
     }
     window.setTimeout(check, 120);
   }
