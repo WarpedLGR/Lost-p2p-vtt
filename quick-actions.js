@@ -1,0 +1,240 @@
+/* Global quick-action dock.
+   Uses the character sheet's existing action buttons as the single source of truth:
+   no duplicate dice, stamina/SAN, weapon, or multiplayer logic is introduced. */
+(function () {
+  "use strict";
+
+  var $ = function (selector, root) { return (root || document).querySelector(selector); };
+  var clean = function (value) { return String(value || "").replace(/\s+/g, " ").trim(); };
+  var dock = $("#dock");
+  var quick = $("#dock-quick");
+  var panel = $("#qr");
+  var rollPanel = $("#roll-panel");
+  var rollToggle = $("#roll-toggle");
+  if (!dock || !quick || !panel) return;
+
+  dock.classList.add("qa-global-dock");
+  panel.classList.add("qa-global-quick");
+  panel.setAttribute("aria-modal", "false");
+  panel.setAttribute("aria-label", "Quick actions");
+
+  var isOpen = function () {
+    var sheet = $("#v");
+    return !!sheet && !sheet.classList.contains("hid") && sheet.children.length > 0;
+  };
+  var isNightway = function () { return document.body.classList.contains("nw"); };
+  var isDelta = function () { return document.body.classList.contains("dt"); };
+  var ownCharacterButton = function () { return $('[data-a="mycharacter"]'); };
+
+  function groupsForMode() {
+    if (isDelta()) return [
+      { title: "QUICK DICE", selector: '#v [data-a="nw"][data-op="roll"]' }
+    ];
+    if (isNightway()) return [
+      { title: "QUICK ABILITY", selector: '#v [data-a="nw"][data-op="skill"]' },
+      { title: "QUICK WEAPON", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' },
+      { title: "QUICK SKILL", selector: '#v [data-a="nw"][data-op="pericia"]' }
+    ];
+    return [
+      { title: "QUICK ABILITY", selector: '#v [data-a="ua"]' },
+      { title: "QUICK WEAPON", selector: '#v [data-a="rw"]' }
+    ];
+  }
+
+  function actionName(button) {
+    var wrap = button.closest(".nwstat,.nwslot,.wb,.ab,tr");
+    if (!wrap) return clean(button.textContent) || "Roll";
+    if (wrap.matches("tr")) {
+      var cell = wrap.querySelector("th");
+      if (cell) return clean(cell.textContent);
+    }
+    var heading = wrap.querySelector(".nwsn b,.row > b,b.o,.row b,b");
+    return clean(heading && heading.textContent) || clean(button.textContent) || "Roll";
+  }
+
+  function makeActionButton(original, groupTitle) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "b qa-action";
+    var name = document.createElement("span");
+    name.className = "qa-action-name";
+    name.textContent = actionName(original);
+    var detail = document.createElement("span");
+    detail.className = "qa-action-detail";
+    detail.textContent = clean(original.textContent) || groupTitle;
+    button.append(name, detail);
+    button.addEventListener("click", function () {
+      // Re-check before dispatch: renders can replace the sheet while the panel is open.
+      if (!original.isConnected || original.disabled) {
+        renderPanel();
+        return;
+      }
+      original.click();
+      closePanel(false);
+    });
+    return button;
+  }
+
+  function renderPanel() {
+    panel.replaceChildren();
+    var mode = isDelta() ? "DELTATWIST" : isNightway() ? "NIGHTWAY" : "LOST";
+    var header = document.createElement("div");
+    header.className = "qr-h qa-header";
+    var title = document.createElement("span");
+    title.textContent = isDelta() ? "◆ DELTATWIST · QUICK DICE" : "⚄ " + mode + " · QUICK ACTIONS";
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "b s";
+    close.textContent = "✕ CLOSE";
+    close.setAttribute("aria-label", "Close quick actions");
+    close.addEventListener("click", function () { closePanel(true); });
+    header.append(title, close);
+    panel.append(header);
+
+    var sheet = $("#v");
+    if (!isOpen()) {
+      var missing = document.createElement("div");
+      missing.className = "qa-empty";
+      missing.textContent = ownCharacterButton()
+        ? "Your assigned character sheet is not available yet. Reopen QUICK after your character loads."
+        : "Open a character sheet first. Connected players are taken straight to their assigned character.";
+      panel.append(missing);
+      return;
+    }
+
+    groupsForMode().forEach(function (group) {
+      var section = document.createElement("section");
+      section.className = "qa-section";
+      var heading = document.createElement("h3");
+      heading.textContent = group.title;
+      section.append(heading);
+      var actions = Array.prototype.slice.call(document.querySelectorAll(group.selector)).filter(function (button) {
+        return !button.disabled && button.getAttribute("aria-disabled") !== "true";
+      });
+      if (!actions.length) {
+        var empty = document.createElement("div");
+        empty.className = "qa-empty";
+        empty.textContent = "No " + group.title.toLowerCase().replace("quick ", "") + " actions available on this character.";
+        section.append(empty);
+      } else {
+        var grid = document.createElement("div");
+        grid.className = "qa-grid";
+        actions.slice(0, 60).forEach(function (original) {
+          grid.append(makeActionButton(original, group.title));
+        });
+        section.append(grid);
+      }
+      panel.append(section);
+    });
+  }
+
+  function showPanel() {
+    if (rollPanel) rollPanel.classList.remove("open");
+    if (rollToggle) rollToggle.setAttribute("aria-expanded", "false");
+    renderPanel();
+    panel.hidden = false;
+    quick.setAttribute("aria-expanded", "true");
+    var first = $(".qa-action", panel) || $(".qa-header .b", panel);
+    if (first && first.focus) first.focus({ preventScroll: true });
+  }
+
+  function closePanel(refocus) {
+    panel.hidden = true;
+    quick.setAttribute("aria-expanded", "false");
+    if (refocus) quick.focus({ preventScroll: true });
+  }
+
+  function prepareAndShow() {
+    var attempts = 0;
+    function check() {
+      var sheet = $("#v");
+      if (isOpen()) {
+        // Combat is where the real LOST and NIGHTWAY ability/weapon/skill buttons live.
+        // DELTATWIST's stat dice are already present in its single-sheet view.
+        if (!isDelta()) {
+          var combatTab = sheet && $('[data-a="tab"][data-k="cmb"]', sheet);
+          if (combatTab && !combatTab.classList.contains("on")) {
+            combatTab.click();
+            window.setTimeout(showPanel, 90);
+            return;
+          }
+        }
+        showPanel();
+        return;
+      }
+      if (attempts++ < 8) {
+        window.setTimeout(check, 120);
+        return;
+      }
+      showPanel();
+    }
+    window.setTimeout(check, 120);
+  }
+
+  function openPanel() {
+    var mainTab = $( '#ui-tabs [data-t="main"]' );
+    if (mainTab && document.body.dataset.tab !== "main") mainTab.click();
+    var mine = ownCharacterButton();
+    // A connected player always opens their assigned character, never the last viewed card.
+    if (mine) mine.click();
+    prepareAndShow();
+  }
+
+  // Replace the phone-only quick-roll builder with one mode-aware panel on every screen size.
+  quick.onclick = function () {
+    if (panel.hidden) openPanel();
+    else closePanel(false);
+  };
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !panel.hidden) closePanel(true);
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (!panel.hidden && !panel.contains(event.target) && !dock.contains(event.target)) closePanel(false);
+  });
+
+  // The INIT badge used to share the phone dock's left edge with QUICK. Move it to the
+  // opposite edge and keep it below the quick-action popover's stacking layer.
+  var style = document.createElement("style");
+  style.id = "qa-global-styles";
+  style.textContent = `
+    @media (min-width:701px) {
+      #dock.qa-global-dock {
+        display:grid!important; grid-template-columns:74px 74px minmax(0,1fr); gap:6px;
+        position:fixed; right:14px; bottom:14px; left:auto; z-index:75;
+        width:min(500px,calc(100vw - 28px)); min-height:58px; padding:6px;
+        box-sizing:border-box; background:#120a1a; border:1px solid var(--b);
+        border-top:2px solid var(--b); border-radius:10px; box-shadow:0 6px 24px #000c;
+      }
+      body.nw #dock.qa-global-dock { background:#101010; }
+      body.dt #dock.qa-global-dock { background:#000; border-color:var(--yl); }
+      #dock.qa-global-dock .b { min-height:44px; justify-content:center; }
+      #dock.qa-global-dock #dock-sheet,#dock.qa-global-dock #dock-quick { width:100%; flex-direction:column; gap:2px; }
+      #dock.qa-global-dock #dock-roll { display:grid!important; grid-template-columns:minmax(0,1fr) 7ch 2ch; align-items:center; gap:6px; min-width:0; text-align:left; padding:0 10px; }
+      #qr.qa-global-quick { display:block!important; position:fixed; right:14px; left:auto; bottom:82px; z-index:76;
+        width:min(500px,calc(100vw - 28px)); max-height:min(58vh,560px); overflow:auto; overscroll-behavior:contain;
+        background:#160c1f; border:2px solid var(--b); border-radius:10px; box-shadow:0 8px 28px #000d; }
+      body.nw #qr.qa-global-quick { background:#101010; border-color:#666; }
+      body.dt #qr.qa-global-quick { background:#000; border-color:var(--yl); }
+      #qr.qa-global-quick[hidden] { display:none!important; }
+    }
+    .qa-header { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between;
+      gap:8px; padding:8px 10px; background:#1d0e2e; font-weight:700; letter-spacing:1px; }
+    body.nw .qa-header { background:#181818; }
+    body.dt .qa-header { background:#000; border-bottom:2px solid var(--yl); }
+    .qa-section { padding:8px; border-top:1px solid var(--d); }
+    .qa-section h3 { margin:0 0 6px; font-size:var(--fs-0,11px); letter-spacing:1px; }
+    .qa-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:6px; }
+    .qa-action { display:flex!important; flex-direction:column; align-items:flex-start!important; justify-content:center; gap:2px!important;
+      min-width:0; min-height:48px; padding:6px 9px!important; text-align:left; overflow:hidden; }
+    .qa-action-name,.qa-action-detail { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .qa-action-name { font-weight:700; }
+    .qa-action-detail { font-size:var(--fs-0,11px); opacity:.78; }
+    .qa-empty { padding:8px; color:var(--dim,#999); font-size:var(--fs-0,11px); }
+    @media (max-width:700px) {
+      #rd-badge { left:auto!important; right:max(10px,var(--safe-r,0px))!important; z-index:74!important; }
+      #qr.qa-global-quick { z-index:76; }
+    }
+  `;
+  document.head.append(style);
+})();
