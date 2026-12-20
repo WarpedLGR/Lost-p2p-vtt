@@ -1,4 +1,0 @@
-Copy everything in this folder into the root of your Lost-p2p-vtt repo, overwriting.
-Note: nightway.js goes INSIDE the existing "nightway" folder (nightway/nightway.js).
-Files: index.html, deltatwist.css, ux.css, ux.js, nightway/nightway.js
-(Mode-core loader is used: index.html loads modes.js; do not mix in older index.html / nightway.js.)
