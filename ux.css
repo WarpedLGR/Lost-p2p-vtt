@@ -100,7 +100,7 @@ h1{text-shadow:0 0 6px #b400ff88}
 #dock,#qr{display:none}
 @media(max-width:700px){
   :root{--tap-sm:44px}
-  #dock{display:grid;grid-template-columns:68px 68px minmax(0,1fr);gap:6px;
+  #dock{display:grid;grid-template-columns:68px 68px;gap:6px;
     position:fixed;left:0;right:0;bottom:0;z-index:75;min-height:var(--dock-h);
     padding:6px max(8px,var(--safe-r)) calc(6px + var(--safe-b)) max(8px,var(--safe-l));
     background:#120a1a;border-top:2px solid var(--b);box-shadow:0 -6px 20px #000c;
@@ -111,22 +111,6 @@ h1{text-shadow:0 0 6px #b400ff88}
   #dock .b{height:52px;min-height:52px;flex-direction:column;justify-content:center;gap:2px;padding:2px;
     font-size:var(--fs-0);line-height:1.1;letter-spacing:.5px;white-space:nowrap}
   #dock .ic{font-size:20px;line-height:1}
-  #dock-roll{display:grid!important;grid-template-columns:minmax(0,1fr) 7ch 2ch;align-items:center;gap:6px;
-    text-align:left;padding:0 10px!important}
-  .dr-txt{min-width:0;display:grid;gap:2px}
-  .dr-tag{height:14px;font-size:var(--fs-0);font-weight:700;letter-spacing:1px;opacity:.8;overflow:hidden;white-space:nowrap}
-  .dr-line{height:16px;font:var(--fs-1)/16px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .dr-tot{font:var(--fs-4)/1 VT323,monospace;text-align:right;font-variant-numeric:tabular-nums;color:var(--g);
-    text-shadow:0 0 6px currentColor;white-space:nowrap;overflow:hidden}
-  .dr-car{font-size:var(--fs-1);text-align:center;transition:transform .15s}
-  #dock[data-fx="cr"] #dock-roll{border-color:var(--crit);box-shadow:inset 0 0 0 1px var(--crit)}
-  #dock[data-fx="cr"] .dr-tot,#dock[data-fx="cr"] .dr-tag{color:var(--crit)}
-  #dock[data-fx="fl"] #dock-roll{border-color:#f87171;box-shadow:inset 0 0 0 1px #f87171}
-  #dock[data-fx="fl"] .dr-tot,#dock[data-fx="fl"] .dr-tag{color:#f87171}
-  #dock.ping #dock-roll{animation:dkPing .6s ease}
-  @keyframes dkPing{0%{box-shadow:0 0 0 0 var(--g)}60%{box-shadow:0 0 12px 3px var(--g)}100%{box-shadow:0 0 0 0 transparent}}
-  body:has(#roll-panel.open) .dr-car{transform:rotate(180deg)}
-
   /* history sheet sits on top of the dock; closed = gone (the dock IS the collapsed bar) */
   #roll-panel{bottom:calc(var(--dock-h) + var(--safe-b));padding-bottom:0;z-index:74;border-bottom-width:2px}
   #roll-panel:not(.open){display:none}
@@ -159,7 +143,7 @@ h1{text-shadow:0 0 6px #b400ff88}
   .qr-f{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fs-0) var(--mono);opacity:.8}
   .qr-empty{padding:12px;grid-column:1/-1}
 }
-@media(prefers-reduced-motion:reduce){#dock.ping #dock-roll{animation:none}.dr-car{transition:none}}
+
 
 /* ---- 8. LOGIN GATE: join first, GM tools tucked away ---------------------- */
 #auth-gate .gate-card{width:min(430px,100%);box-shadow:0 12px 50px #000}
