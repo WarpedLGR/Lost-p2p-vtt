@@ -1,4 +1,4 @@
-/* ux.js — phone dock (latest roll · quick rolls · my sheet), author-panel collapse, a11y.
+/* ux.js — phone dock (quick actions · my sheet), author-panel collapse, a11y.
    Pure DOM helpers: only reads the page and proxies clicks to existing buttons. No app.js changes. */
 (function () {
   "use strict";
@@ -39,11 +39,8 @@
   dock.setAttribute("role", "toolbar"); dock.setAttribute("aria-label", "Table controls");
   var bSheet = el("button", { type: "button", className: "b", id: "dock-sheet" }, '<span class="ic" aria-hidden="true">☰</span><span>MY SHEET</span>');
   var bQuick = el("button", { type: "button", className: "b", id: "dock-quick" }, '<span class="ic" aria-hidden="true">⚄</span><span>QUICK</span>');
-  var bRoll = el("button", { type: "button", className: "b", id: "dock-roll" },
-    '<span class="dr-txt"><span class="dr-tag">LAST ROLL</span><span class="dr-line">No rolls yet</span></span><span class="dr-tot" aria-hidden="true">–</span><span class="dr-car" aria-hidden="true">▲</span>');
   bQuick.setAttribute("aria-haspopup", "dialog"); bQuick.setAttribute("aria-expanded", "false"); bQuick.setAttribute("aria-controls", "qr");
-  bRoll.setAttribute("aria-label", "Latest roll. Open roll history"); bRoll.setAttribute("aria-expanded", "false"); bRoll.setAttribute("aria-controls", "L");
-  dock.append(bSheet, bQuick, bRoll);
+  dock.append(bSheet, bQuick);
 
   var qr = el("div", { id: "qr", hidden: true });
   qr.setAttribute("role", "dialog"); qr.setAttribute("aria-label", "Quick rolls");
@@ -97,7 +94,7 @@
     if (!sheetOpen() && !isAdmin() && myBtn()) { myBtn().click(); setTimeout(function () { buildQuick(); show(); }, 200); return; }
     buildQuick(); show();
     function show() {
-      if (panel) panel.classList.remove("open"); syncAria();
+      if (panel) panel.classList.remove("open");
       qr.hidden = false; bQuick.setAttribute("aria-expanded", "true");
       var f = qr.querySelector(".qr-grid .b") || qr.querySelector(".qr-h .b"); if (f) f.focus({ preventScroll: true });
     }
@@ -105,57 +102,19 @@
   function closeQuick(refocus) { if (qr.hidden) return; qr.hidden = true; bQuick.setAttribute("aria-expanded", "false"); if (refocus) bQuick.focus(); }
   bQuick.onclick = function () { qr.hidden ? openQuick() : closeQuick(); };
 
-  /* ---------- history: one tap on the latest-roll slot ---------- */
-  function syncAria() { bRoll.setAttribute("aria-expanded", String(!!panel && panel.classList.contains("open"))); }
-  bRoll.onclick = function () {
-    closeQuick();
-    var t = document.body.dataset.tab; if (t === "lib" || t === "session") goTab("main");
-    if (rollBtn) rollBtn.click(); syncAria();
-  };
-  if (panel) new MutationObserver(syncAria).observe(panel, { attributes: true, attributeFilter: ["class"] });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeQuick(true); setTimeout(syncAria); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeQuick(true); });
   document.addEventListener("pointerdown", function (e) {
     if (!qr.hidden && !qr.contains(e.target) && !dock.contains(e.target)) closeQuick();
   });
-
-  /* ---------- latest roll mirrored into the dock (fixed slots = nothing shifts) ---------- */
-  var tag = bRoll.querySelector(".dr-tag"), line = bRoll.querySelector(".dr-line"), tot = bRoll.querySelector(".dr-tot");
-  var lastFx = { v: "", ts: 0 }, first = true, pingT;
-  if (T) new MutationObserver(function (ms) {
-    ms.forEach(function (m) { m.addedNodes.forEach(function (n) {
-      if (n.nodeType !== 1) return;
-      var t = n.querySelector(".tot");
-      if (t) lastFx = { v: t.classList.contains("cr") ? "cr" : t.classList.contains("fl") ? "fl" : "", ts: Date.now() };
-    }); });
-  }).observe(T, { childList: true });
-
-  function syncRoll() {
-    var f = L && L.querySelector(".lg");
-    if (!f) { tag.textContent = "LAST ROLL"; line.textContent = "No rolls yet"; tot.textContent = "–"; dock.dataset.fx = ""; return; }
-    var fx = Date.now() - lastFx.ts < 500 ? lastFx.v : "";
-    dock.dataset.fx = fx;
-    var totals = f.querySelectorAll("b.o"), t = totals.length ? totals[totals.length - 1].textContent : "";
-    var txt = clean(f.textContent).replace(/^\[[^\]]*\]\s*/, "");
-    tag.textContent = fx === "cr" ? "★ CRITICAL" : fx === "fl" ? "✕ FAILURE" : "LAST ROLL";
-    line.textContent = txt; tot.textContent = t || "–";
-    bRoll.setAttribute("aria-label", "Latest roll: " + txt + ". Open roll history");
-    if (!first) {
-      if (panel && !panel.classList.contains("open")) { dock.classList.add("ping"); clearTimeout(pingT); pingT = setTimeout(function () { dock.classList.remove("ping"); }, 700); }
-      if (navigator.vibrate) { try { navigator.vibrate(fx ? [30, 40, 30] : 15); } catch (e) {} }
-    }
-    first = false;
-  }
-  if (L) new MutationObserver(syncRoll).observe(L, { childList: true });
-  syncRoll();
 
   /* ---------- roll popups: always closable ---------- */
   if (panel && rollBtn) {
     var closeB = el("button", { type: "button", className: "b rp-close", textContent: "✕" });
     closeB.setAttribute("aria-label", "Close roll history");
-    closeB.onclick = function () { if (panel.classList.contains("open")) rollBtn.click(); syncAria(); };
+    closeB.onclick = function () { if (panel.classList.contains("open")) rollBtn.click(); };
     var tb = panel.querySelector(".tb"); if (tb) tb.append(closeB);
     document.addEventListener("pointerdown", function (e) {      // tap outside the sheet closes it
-      if (mq.matches && panel.classList.contains("open") && !panel.contains(e.target) && !dock.contains(e.target) && !qr.contains(e.target)) { rollBtn.click(); syncAria(); }
+      if (mq.matches && panel.classList.contains("open") && !panel.contains(e.target) && !dock.contains(e.target) && !qr.contains(e.target)) { rollBtn.click(); }
     });
   }
   if (T) T.addEventListener("click", function (e) {              // tap a dice toast anywhere to dismiss it
