@@ -42,6 +42,26 @@ const NW = (() => {
     while (w.acc.length < 2) w.acc.push({});
     while (w.weapons.length < 2) w.weapons.push({});
     n.inv ??= [];
+    // NIGHTWAY resources are character data, so they persist in saves and live session snapshots.
+    // DELTATWIST shares this adapter but intentionally does not use the NIGHTWAY resource system.
+    if (!dtOn()) {
+      w.resources ??= {};
+      const r = w.resources;
+      if (!Array.isArray(r.ammo)) r.ammo = [
+        { n: "Leve", d: "Pistolas e outras armas de munição leve.", qty: 0 },
+        { n: "Pesada", d: "Rifles e outras armas de munição pesada.", qty: 0 },
+        { n: "Escopeta", d: "Cartuchos para escopetas.", qty: 0 },
+        { n: "Explosivo", d: "Munição Explosiva.", qty: 0 },
+        { n: "Flecha", d: "Munição para Arcos e Bestas.", qty: 0 },
+      ];
+      if (!Array.isArray(r.components)) r.components = [];
+      [r.ammo, r.components].forEach((list) => list.forEach((item, i) => {
+        if (!item || typeof item !== "object") list[i] = item = {};
+        item.n = String(item.n || "");
+        item.d = String(item.d || "");
+        item.qty = Math.max(0, Math.floor(num(item.qty)));
+      }));
+    }
     return w;
   };
   const FN = Object.create(null);
@@ -75,6 +95,16 @@ const NW = (() => {
   const hp = (c, m) => dtOn() ? Math.max(1, 100 + 25 * eff0(base(c, "RESISTANCE"), 0) + (m?.hpmax || 0)) : Math.max(1, 6 + 2 * eff0(base(c, "TRIPAS"), 0) + (m?.hpmax || 0));
   // Stamina: base 3, +1 per STAMINA point. Min 1.
   const sta = (c, m) => Math.max(1, 3 + eff0(base(c, "STAMINA"), 0) + (m?.sanmax || 0));
+  const resourceTotal = (list) => (Array.isArray(list) ? list : []).reduce(
+    (sum, item) => sum + Math.max(0, Math.floor(num(item?.qty))), 0,
+  );
+  const resourceSummary = (c) => {
+    const r = c.nw?.resources || {};
+    return `<div class="nw-resource-summary" aria-label="Resumo de recursos">
+      <span title="Munição">✎${resourceTotal(r.ammo)}</span>
+      <span title="Componentes de criação">⛭${resourceTotal(r.components)}</span>
+    </div>`;
+  };
   // Inventory slots: base 2 + CARNE
   const slots = (c) => {
     init(c);
@@ -162,7 +192,7 @@ ${tags.map((g) => `<span class="chip o">${esc(g.t.replace("hpmax", "VIDA").repla
     const p = `nw.weapons.${i}`, canR = typeof canRollCharacter === "function" && canRollCharacter(c);
     return `<div class="nwslot"><b class="o">ARMA ${i + 1}</b>${inp(p + ".n", w.n, "Nome da arma")}
 ${admin ? `<div class="r3"><div><label>STAT DE ACERTO</label><select data-nw="${p}.stat">${opts([["", "CARNE"], ...K.map((k) => [k, k])], w.stat || "")}</select></div><div><label>DANO (NdS+B)</label><input data-nw="${p}.f" value="${esc(w.f || "")}" placeholder="1d8+2"></div></div>` : `<div class="mt">Acerto: ${esc(w.stat || "CARNE")} · Dano: ${esc(w.f || "—")}${mDmg(c) ? ` ${sg(mDmg(c))} equip` : ""}</div>`}
-${area(p + ".d", w.d, "Notas / efeitos", 2)}${w.n && canR ? `<div class="row"><button class="b am" data-a="nw" data-op="hit" data-i="${i}">ACERTAR</button>${w.f ? `<button class="b rd" data-a="nw" data-op="dmg" data-i="${i}">DANO</button>` : ""}</div>` : ""}</div>`;
+${area(p + ".d", w.d, "Notas / efeitos", 2)}${w.n && canR ? `<div class="row"><button class="b am" data-a="nw" data-op="hit" data-i="${i}">ACERTAR</button>${w.f ? `<button class="b rd" data-a="nw" data-op="dmg" data-i="${i}">DANO</button>` : ""}</div>` : ""}<div class="nw-damage"><span>damage</span>${[1, 2].map((n) => `<input type="checkbox" data-nw="${p}.damage${n}" aria-label="damage ${n}, arma ${i + 1}"${w["damage" + n] ? " checked" : ""}${admin ? "" : " disabled"}>`).join("")}</div></div>`;
   }).join("");
 
   /* Perícias = custom dice rolls, NdS+B (no stamina cost). Old stat-based entries still roll their stat. */
@@ -189,13 +219,46 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
     }).join("");
   };
 
+  /* Unlimited, named resource entries. Only the author edits campaign inventory. */
+  const resourceRows = (c, key, label) => {
+    const list = c.nw.resources[key] || [];
+    if (!list.length) return `<div class="mt">— nenhum ${label.toLowerCase()} cadastrado —</div>`;
+    return list.map((entry, i) => {
+      const item = entry || {}, p = `nw.resources.${key}.${i}`;
+      const qty = Math.max(0, Math.floor(num(item.qty)));
+      return `<div class="nwslot nw-resource-entry">
+        <div class="row sp nw-resource-entry-head">
+          ${admin ? `<input data-nw="${p}.n" value="${esc(item.n || "")}" placeholder="Nome ${label.toLowerCase()}" aria-label="Nome ${label.toLowerCase()}" style="flex:1;min-width:0">` : `<b class="o">${esc(item.n || label)}</b>`}
+          <span class="row nw-resource-entry-controls">
+            ${admin ? `<input type="number" min="0" step="1" data-nw="${p}.qty" value="${qty}" aria-label="Quantidade de ${esc(item.n || label)}" title="Quantidade" style="width:84px">` : `<span class="chip">${qty} un.</span>`}
+            ${admin ? `<button class="b s rd" data-a="nw" data-op="${key === "ammo" ? "delammo" : "delcomponent"}" data-i="${i}" aria-label="Excluir ${esc(item.n || label)}">✕</button>` : ""}
+          </span>
+        </div>
+        ${admin ? `<textarea data-nw="${p}.d" rows="2" placeholder="Descrição / observações…">${esc(item.d || "")}</textarea>` : `<div class="mt nwtxt">${esc(item.d || "—")}</div>`}
+      </div>`;
+    }).join("");
+  };
+  const resourcesUI = (c) => {
+    const r = c.nw.resources;
+    return `<div class="nw-resource-grid">
+      <section class="nw-resource-card">
+        <div class="row sp"><div class="nwhead">✎ MUNIÇÃO</div>${admin ? `<button class="b s am" data-a="nw" data-op="addammo">+ TIPO</button>` : ""}</div>
+        <div class="nw-resource-list">${resourceRows(c, "ammo", "Munição")}</div>
+      </section>
+      <section class="nw-resource-card">
+        <div class="row sp"><div class="nwhead">⛭ COMPONENTES DE CRIAÇÃO</div>${admin ? `<button class="b s am" data-a="nw" data-op="addcomponent">+ COMPONENTE</button>` : ""}</div>
+        <div class="nw-resource-list">${resourceRows(c, "components", "Componente")}</div>
+      </section>
+    </div>`;
+  };
+
   /* accessible names + sheet-only panel toggle, applied after each render */
   function a11y(el) {
     el.querySelectorAll("[data-nw]").forEach((f) => {
       f.id = "f-" + f.dataset.nw.replace(/\./g, "-");
       const l = f.previousElementSibling;
       if (l && l.tagName === "LABEL") l.htmlFor = f.id;
-      else f.setAttribute("aria-label", f.placeholder || (f.dataset.nw.endsWith(".stat") ? "Atributo da rolagem" : f.dataset.nw));
+      else if (!f.hasAttribute("aria-label")) f.setAttribute("aria-label", f.placeholder || (f.dataset.nw.endsWith(".stat") ? "Atributo da rolagem" : f.dataset.nw));
     });
     el.querySelectorAll("button").forEach((b) => {
       const t = b.textContent.trim();
@@ -245,7 +308,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
       const weaponsList = w.weapons || [{}, {}],
         armorList = w.armor || [{}, {}, {}],
         accList = w.acc || [{}, {}];
-      const tab = (typeof TAB !== "undefined" && ["imp", "cmb", "inv"].includes(TAB)) ? TAB : "main",
+      const tab = (typeof TAB !== "undefined" && ["imp", "cmb", "inv", "res"].includes(TAB)) ? TAB : "main",
         used = (c.inv || []).length,
         slotCount = slots(c);
       const inv = Array.from({ length: Math.max(slotCount, used) }, (_, j) =>
@@ -263,12 +326,13 @@ ${stats(c)}`
           : tab === "cmb" ? `<div class="nwhead">ARMAS</div><div class="nwgrid">${weapons(c)}</div>
 <div class="row sp"><div class="nwhead" style="flex:1">PERÍCIAS <span class="mt">(rolagens custom — sem custo de stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addpericia">+ PERÍCIA</button>' : ""}</div><div class="nwgrid">${pericias(c)}</div>
 <div class="row sp"><div class="nwhead" style="flex:1">AÇÕES ESPECIAIS <span class="mt">(consomem stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addskill">+ AÇÃO</button>' : ""}</div><div class="nwgrid">${acoes(c)}</div>`
+          : tab === "res" ? resourcesUI(c)
           : `<div class="row sp"><div class="nwhead" style="flex:1">INVENTÁRIO · <span class="${used > slotCount ? "pz" : "o"}">${used}/${slotCount}</span> <span class="mt">(2 + CARNE)</span></div>${admin ? `<span class="row"><button class="b s" data-a="nw" data-op="slot" data-d="-1">−</button><button class="b s" data-a="nw" data-op="slot" data-d="1">+</button></span>` : ""}</div>
 <div class="inv">${inv}</div>${admin ? '<div class="row" style="margin-top:4px"><input id="nwadd" placeholder="Novo item…" style="flex:1"><button class="b am" data-a="nw" data-op="addi">ADICIONAR</button></div>' : ""}`;
       const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><span class="row">${typeof sb === "function" ? sb(c) : ""}<button class="b s" data-a="nwexpchar" title="Baixar só este personagem (.json)">⇧ EXPORTAR</button>${admin ? '<button class="b s" data-a="edit">EDIT</button>' : ""}<button class="b s" data-a="close">FECHAR</button></span></div>
 <div class="pd sh nwm"><div><div class="im">${im(c, "SEM IMAGEM")}</div></div><div>
-<div class="two nw-two-vitals">${bar(h[0], h[1], "hp")}${bar(s[0], s[1], "sn")}</div>${typeof lostVitalsControls === "function" ? lostVitalsControls(c) : ""}
-<div class="row nwtabs">${[["main", "PERSONAGEM"], ["cmb", "COMBATE"], ["inv", "INVENTÁRIO"], ["imp", "ARMADURA"]].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${tab == k}">${t}</button>`).join("")}</div>${body}</div></div>`;
+<div class="two nw-two-vitals">${bar(h[0], h[1], "hp")}${bar(s[0], s[1], "sn")}</div>${resourceSummary(c)}${typeof lostVitalsControls === "function" ? lostVitalsControls(c) : ""}
+<div class="row nwtabs">${[["main", "PERSONAGEM"], ["cmb", "COMBATE"], ["inv", "INVENTÁRIO"], ["imp", "ARMADURA"], ["res", "RECURSOS"]].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${tab == k}">${t}</button>`).join("")}</div>${body}</div></div>`;
       const el = $("#v");
       if (el) {
         el._h = null;
@@ -308,6 +372,10 @@ ${stats(c)}`
         return s.f ? show(c.name, label, R(s.f), []) : doRoll(c, s.stat, label);
       }
       case "toggle": return e((w) => { const [k, i] = d.p.split("."); w[k][i].off = !w[k][i].off; });
+      case "addammo": if (!canEdit()) return; return e((w) => w.resources.ammo.push({ n: "", d: "", qty: 0 }));
+      case "delammo": if (!canEdit()) return; return e((w) => w.resources.ammo.splice(+d.i, 1));
+      case "addcomponent": if (!canEdit()) return; return e((w) => w.resources.components.push({ n: "", d: "", qty: 0 }));
+      case "delcomponent": if (!canEdit()) return; return e((w) => w.resources.components.splice(+d.i, 1));
       case "addskill": return e((w) => w.skills.push({ n: "", cost: 1, stat: "", d: "" }));
       case "delskill": return e((w) => w.skills.splice(+d.i, 1));
       case "addpericia": return e((w) => w.pericias.push({ n: "", f: "", d: "" }));
@@ -382,9 +450,9 @@ ${stats(c)}`
     document.addEventListener("change", (ev) => {
       const t = ev.target, p = t.dataset?.nw;
       if (!p || !on() || !admin) return;
-      let v = t.type === "number" ? num(t.value) : t.value;
+      let v = t.type === "checkbox" ? t.checked : t.type === "number" ? num(t.value) : t.value;
       if (p === "nw.pool") v = cl(Math.round(v), 0, 99);
-      mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); });
+      mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); if (p.startsWith("nw.resources.")) init(n); });
     });
   }
   return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, STATS: K, MIN, MAX, BASE_STAT };

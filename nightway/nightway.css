@@ -124,3 +124,23 @@ body.nw .nwtabs{flex-wrap:nowrap;overflow-x:auto}
 body.nw .nwtabs .b{flex:1 0 auto;min-height:44px}
 body.nw .nwtabs .b.on{box-shadow:inset 0 -4px 0 #fff}
 body.nw :is(button,input,select,textarea,summary):focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* NIGHTWAY resources: compact status row and unlimited resource lists. */
+.nw-resource-summary{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 9px;margin:8px 0;background:linear-gradient(90deg,#171717,#090909);border:2px solid #3a3a3a;border-radius:6px;font-family:"Cinzel",Georgia,serif;font-weight:800;font-size:14px;letter-spacing:.5px}
+.nw-resource-summary span{white-space:nowrap}
+.nw-resource-summary span+span::before{content:"|";display:inline-block;margin-right:7px;color:#888}
+.nw-resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;align-items:start}
+.nw-resource-card{min-width:0;padding:8px;background:#0b0b0b;border:2px solid #555;border-radius:7px;box-shadow:inset 1px 1px 0 #aaa2}
+.nw-resource-card .nwhead{margin-top:0;flex:1}
+.nw-resource-card .row{min-width:0}
+.nw-resource-list{display:grid;gap:8px}
+.nw-resource-entry{min-width:0}
+.nw-resource-entry-head{align-items:center;gap:6px}
+.nw-resource-entry-controls{flex:none;align-items:center;gap:5px}
+.nw-resource-entry input[type=number]{width:84px;flex:0 0 84px}
+.nw-resource-entry textarea{width:100%;min-width:0}
+@media(max-width:520px){.nw-resource-grid{grid-template-columns:minmax(0,1fr)}.nw-resource-summary{justify-content:space-between}.nw-resource-entry-head{align-items:stretch}}
+
+/* Weapon damage marks: two manual checkboxes with no game effect. */
+.nw-damage{display:flex;align-items:center;gap:10px;min-height:44px}
+body.nw .nw-damage input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:#e22828}
