@@ -30,6 +30,8 @@
         "wss://broker.emqx.io:8084/mqtt",
         "wss://broker.hivemq.com:8884/mqtt",
         "wss://test.mosquitto.org:8081/",
+        "wss://broker.connectmq.com:8084/mqtt",
+        "wss://mqtt.eclipseprojects.io:443/mqtt",
       ],
       // Tried in order. mqtt.min.js ships in the repo root so nothing depends on a CDN.
       mqttSrc: [
@@ -92,6 +94,15 @@
   }
   function hex2(n) {
     return (n < 16 ? "0" : "") + n.toString(16);
+  }
+
+  // LostNet's background-safe timer, or a plain one if the relay is loaded on its own
+  function every(fn, ms) {
+    if (global.LostNet) return global.LostNet.every(fn, ms);
+    var t = setInterval(fn, ms);
+    return function () {
+      clearInterval(t);
+    };
   }
 
   /* ---------- crypto: topic + AES-GCM key derived from the room code ---------- */
@@ -325,7 +336,7 @@
       brokers = [],
       clients = new Map(),
       chain = Promise.resolve(),
-      hb = null,
+      stopHb = null,
       readyFired = false;
     function say(m, l) {
       if (h.onStatus) h.onStatus(m, l || "info");
@@ -335,9 +346,8 @@
         return b.up;
       }).length;
     }
-    function targets(prefer) {
-      var b = prefer >= 0 ? brokers[prefer] : null;
-      if (b && b.up) return [b];
+    function targets() {
+      // every live broker; receivers drop duplicates by message id
       return brokers.filter(function (x) {
         return x.up;
       });
@@ -349,7 +359,7 @@
           return seal(keys.key, "c", obj);
         })
         .then(function (envs) {
-          var ts = targets(prefer == null ? -1 : prefer);
+          var ts = targets();
           envs.forEach(function (env) {
             ts.forEach(function (b) {
               b.pub(topic, env, qos);
@@ -388,7 +398,9 @@
       }
       e.last = now;
       e.broker = tag.b;
-      if (m.__n === "ping") out(cid, { __n: "pong", t: m.t }, tag.b, 0);
+      if (m.__n === "rtc") {
+        if (h.onSignal) h.onSignal(cid, m.sdp);
+      } else if (m.__n === "ping") out(cid, { __n: "pong", t: m.t }, tag.b, 0);
       else if (m.__n === "m") {
         if (h.onMessage) h.onMessage(cid, m.d);
       } else if (m.__n === "bye") {
@@ -429,9 +441,10 @@
         b.idx = i;
         return b;
       });
-      hb = setInterval(function () {
+      stopHb = every(function (slept) {
         var now = Date.now();
         clients.forEach(function (e, cid) {
+          if (slept) e.last = now; // the host was asleep, give everyone a fresh window
           if (now - e.last > RCFG.deadAfterMs) {
             clients.delete(cid);
             if (h.onPeerLeave) h.onPeerLeave(cid, "timeout");
@@ -453,6 +466,9 @@
         return a;
       },
       send: send,
+      signal: function (cid, sdp) {
+        out(cid, { __n: "rtc", sdp: sdp });
+      },
       broadcast: function (msg, exceptId) {
         if (!T) return;
         if (!exceptId) publish(T + "/b", { __n: "m", d: msg }, -1);
@@ -476,7 +492,7 @@
       },
       close: function () {
         closed = true;
-        clearInterval(hb);
+        if (stopHb) stopHb();
         var bs = brokers;
         setTimeout(function () {
           bs.forEach(function (b) {
@@ -497,7 +513,6 @@
       T = null,
       inbox = null,
       brokers = [],
-      chosen = null,
       linked = false,
       everOpen = false,
       nonce = rid(),
@@ -514,16 +529,18 @@
     }
 
     function toHost(obj, qos) {
-      if (!chosen || !chosen.up || !keys) return false;
+      if (!anyUp() || !keys) return false;
       obj.c = cid;
-      var b = chosen;
+      var bs = brokers.slice(); // leave() empties the list before the goodbye is sent
       chain = chain
         .then(function () {
           return seal(keys.key, "h", obj);
         })
         .then(function (envs) {
           envs.forEach(function (env) {
-            b.pub(T + "/h", env, qos);
+            bs.forEach(function (b) {
+              b.pub(T + "/h", env, qos);
+            });
           });
         })
         .catch(log);
@@ -538,7 +555,11 @@
         b.end();
       });
       brokers = [];
-      chosen = null;
+    }
+    function anyUp() {
+      return brokers.some(function (b) {
+        return b.up;
+      });
     }
     function becomeLinked() {
       var re = everOpen;
@@ -578,6 +599,9 @@
           if (linked) relink("rehello");
           else lastHello = 0;
           return;
+        case "rtc":
+          if (h.onSignal) h.onSignal(m.sdp);
+          return;
         case "kick":
           relink("kicked");
           return;
@@ -602,24 +626,10 @@
       var topics = [T + "/c/" + cid, T + "/b"];
       brokers = RCFG.brokers.map(function (url, i) {
         var b = openBroker(url, topics, {
-          onUp: function (bk) {
+          onUp: function () {
             if (closed) return;
-            if (!chosen) {
-              chosen = bk;
-              downSince = 0;
-              brokers.forEach(function (o) {
-                if (o !== bk) o.end();
-              });
-              brokers = [bk];
-              say("Relay reached, contacting host…");
-              sendHello();
-            } else if (chosen === bk) {
-              downSince = 0;
-              if (!linked) sendHello();
-            }
-          },
-          onDown: function (bk) {
-            if (bk === chosen) downSince = Date.now();
+            downSince = 0;
+            if (!linked) sendHello();
           },
           onMsg: function (bk, topic, str) {
             inbox.push(str, { b: bk.idx, topic: topic });
@@ -630,10 +640,11 @@
       });
     }
 
-    var tickT = setInterval(function () {
+    var stopTick = every(function (slept) {
       if (closed) return;
       var now = Date.now();
-      if (!everOpen && now - startedAt > RCFG.giveUpMs) {
+      if (slept) lastSeen = now;
+      if (!everOpen && !h.persist && now - startedAt > RCFG.giveUpMs) {
         leave();
         if (h.onError)
           h.onError(
@@ -642,12 +653,13 @@
           );
         return;
       }
-      if (chosen && !chosen.up) {
+      if (brokers.length && !anyUp()) {
         if (!downSince) downSince = now;
         if (now - downSince > 8000) fullRestart("relay-down");
         return;
       }
-      if (!chosen) return;
+      if (!anyUp()) return;
+      downSince = 0;
       if (!linked) {
         if (now - lastHello > 2500) sendHello();
         return;
@@ -663,7 +675,7 @@
     }, 1000);
 
     function onlineWake() {
-      if (!closed && !linked && !chosen) race();
+      if (!closed && !linked && !anyUp()) race();
     }
     if (typeof global.addEventListener === "function") global.addEventListener("online", onlineWake);
 
@@ -686,7 +698,7 @@
       if (closed) return;
       if (linked) toHost({ __n: "bye" }, 1);
       closed = true;
-      clearInterval(tickT);
+      stopTick();
       clearTimeout(raceTimer);
       if (typeof global.removeEventListener === "function")
         global.removeEventListener("online", onlineWake);
@@ -702,6 +714,9 @@
       send: function (msg) {
         return linked ? toHost({ __n: "m", d: msg }, 1) : false;
       },
+      signal: function (sdp) {
+        toHost({ __n: "rtc", sdp: sdp }, 1);
+      },
       connected: function () {
         return linked;
       },
@@ -710,6 +725,61 @@
       },
       leave: leave,
     };
+  }
+
+  /* ---------- DIRECT LINK introduced over the relay ---------- */
+  // Looks enough like a PeerJS DataConnection for LostNet.Link to drive it.
+  function directConn(pc, dc) {
+    var on = {};
+    function fire(e, a) {
+      if (on[e]) on[e](a);
+    }
+    dc.onmessage = function (ev) {
+      var d;
+      try {
+        d = JSON.parse(ev.data);
+      } catch (e) {
+        return;
+      }
+      fire("data", d);
+    };
+    dc.onclose = function () {
+      fire("close");
+    };
+    pc.onconnectionstatechange = function () {
+      if (pc.connectionState === "failed") fire("close");
+    };
+    return {
+      peerConnection: pc,
+      dataChannel: dc,
+      get open() {
+        return dc.readyState === "open";
+      },
+      on: function (e, f) {
+        on[e] = f;
+      },
+      send: function (o) {
+        dc.send(JSON.stringify(o));
+      },
+      close: function () {
+        try {
+          dc.close();
+          pc.close();
+        } catch (e) {}
+      },
+    };
+  }
+  async function newPc() {
+    return new global.RTCPeerConnection({ iceServers: await global.LostNet.loadIce() });
+  }
+  // All ICE candidates go inside one offer/answer, so the relay is needed only twice.
+  async function describe(pc, desc) {
+    await pc.setLocalDescription(desc);
+    for (var i = 0; i < 30 && pc.iceGatheringState !== "complete"; i++)
+      await new Promise(function (r) {
+        setTimeout(r, 100);
+      });
+    return { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
   }
 
   /* ---------- HYBRID HOST: WebRTC + relay at the same time ---------- */
@@ -736,7 +806,8 @@
           var prev = owner.get(cid),
             other = tag === "rtc" ? relay : rtc;
           owner.set(cid, tag);
-          if (prev && prev !== tag && other) {
+          // Moving relay -> direct: the player leaves the relay itself. A kick would race the switch.
+          if (prev && prev !== tag && other && tag !== "rtc") {
             try {
               other.kick(cid); // its leave event is suppressed because owner already moved
             } catch (e) {}
@@ -754,7 +825,26 @@
         onError: function (text, fatal) {
           if (h.onError) h.onError(text, fatal);
         },
+        onSignal: answerDirect,
       };
+    }
+    async function answerDirect(cid, offer) {
+      if (!rtc || !global.RTCPeerConnection || !offer || offer.type !== "offer") return;
+      try {
+        var pc = await newPc(),
+          opened = false;
+        pc.ondatachannel = function (ev) {
+          opened = true;
+          rtc.accept(directConn(pc, ev.channel));
+        };
+        await pc.setRemoteDescription(offer);
+        relay.signal(cid, await describe(pc, await pc.createAnswer()));
+        setTimeout(function () {
+          if (!opened) pc.close();
+        }, 25000);
+      } catch (e) {
+        log("direct answer failed", e);
+      }
     }
     if (haveRtc) rtc = global.LostNet.host(room, handlers("rtc"));
     relay = relayHost(room, handlers("relay"));
@@ -801,7 +891,11 @@
   function hybridJoin(room, name, h) {
     h = h || {};
     var closed = false,
-      active = null, // "rtc" | "relay" | null
+      active = null, // "rtc" | "relay" | "direct" | null
+      direct = null,
+      pending = null,
+      upTimer = null,
+      upTries = 0,
       rtc = null,
       relay = null,
       dead = { rtc: false, relay: false },
@@ -828,7 +922,67 @@
     function startRelay() {
       if (closed || relay || dead.relay) return;
       say("Direct connection is slow, trying relay…", "warn");
-      relay = relayJoin(room, name, wrap("relay"));
+      var handlers = wrap("relay");
+      handlers.persist = everOpen; // after a first join, never give up
+      handlers.onSignal = function (answer) {
+        if (pending && answer && answer.type === "answer" && !pending.remoteDescription)
+          pending.setRemoteDescription(answer).catch(log);
+      };
+      relay = relayJoin(room, name, handlers);
+    }
+    function scheduleUpgrade(ms) {
+      clearTimeout(upTimer);
+      upTimer = setTimeout(upgrade, ms);
+    }
+    // While relayed, use the relay to set up a direct link, then drop the relay.
+    async function upgrade() {
+      if (closed || active !== "relay" || !global.RTCPeerConnection || !haveRtc) return;
+      scheduleUpgrade(upTries++ < 2 ? 30000 : 120000); // retry if this one fails
+      try {
+        if (pending) pending.close();
+        var pc = (pending = await newPc()),
+          conn = directConn(pc, pc.createDataChannel("lost")),
+          link = null;
+        var commit = function () {
+          if (closed || pending !== pc) return;
+          pending = null;
+          direct = link;
+          active = "direct";
+          clearTimeout(upTimer);
+          clearTimeout(relayTimer);
+          stop("rtc");
+          stop("relay");
+          say("Connected (direct), relay no longer needed", "ok");
+          if (h.onOpen) h.onOpen({ reconnect: true, transport: "rtc" });
+        };
+        conn.dataChannel.onopen = function () {
+          link = new global.LostNet.Link(conn, {
+            onControl: function (d) {
+              if (d.__n === "welcome") commit();
+            },
+            onMessage: function (m) {
+              if (direct === link && h.onMessage) h.onMessage(m);
+            },
+            onEnd: function (r) {
+              if (closed || direct !== link) return;
+              direct = null;
+              active = null;
+              upTries = 0;
+              if (h.onClose) h.onClose(r);
+              startRelay();
+              relayTimer = setTimeout(startRtc, 2500);
+            },
+          });
+          link._raw({ __n: "hello", clientId: getClientId(), name: name, v: 1 });
+        };
+        var offer = await describe(pc, await pc.createOffer());
+        if (relay && pending === pc) relay.signal(offer);
+      } catch (e) {
+        log("upgrade failed", e);
+      }
+    }
+    function current() {
+      return active === "direct" ? direct : active === "rtc" ? rtc : active === "relay" ? relay : null;
     }
     function wrap(tag) {
       var other = tag === "rtc" ? "relay" : "rtc";
@@ -848,6 +1002,7 @@
           clearTimeout(relayTimer);
           stop(other); // loser leaves
           if (h.onOpen) h.onOpen({ reconnect: re, transport: tag });
+          if (tag === "relay") scheduleUpgrade(1000);
         },
         onClose: function (r) {
           if (active !== tag) return;
@@ -888,6 +1043,9 @@
     function closeAll() {
       closed = true;
       clearTimeout(relayTimer);
+      clearTimeout(upTimer);
+      if (pending) pending.close();
+      if (direct) direct.close();
       stop("rtc");
       stop("relay");
       active = null;
@@ -900,15 +1058,18 @@
 
     return {
       send: function (msg) {
-        var t = active === "rtc" ? rtc : active === "relay" ? relay : null;
-        return t ? t.send(msg) : false;
+        var t = current();
+        if (!t) return false;
+        if (t !== direct) return t.send(msg);
+        t.send(msg);
+        return true;
       },
       connected: function () {
         return !!active;
       },
       pathInfo: function () {
-        var t = active === "rtc" ? rtc : active === "relay" ? relay : null;
-        return t ? t.pathInfo() : Promise.resolve(null);
+        var t = current();
+        return t && t.pathInfo ? t.pathInfo() : Promise.resolve(null);
       },
       leave: closeAll,
     };

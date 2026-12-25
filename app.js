@@ -2916,6 +2916,7 @@ document.addEventListener("click", (e) => {
     firstJoinGiveUpMs: 60000,
     heartbeatMs: 4000,
     deadAfterMs: 14000,
+    hardDeadMs: 90000, // silent this long = dead, even if WebRTC still says it is fine
     chunkSize: 14000,
     debug: false
   }, global.LOST_NET_CONFIG || {});
@@ -2937,6 +2938,27 @@ document.addEventListener("click", (e) => {
       if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem(k, v); }
       return v;
     } catch (e) { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  }
+
+  /* ---------- steady timer ---------- */
+  // Browsers slow page timers in background tabs; a worker's timer keeps its pace.
+  // fn(slept) gets true after a long gap (computer slept), when silence proves nothing.
+  function every(fn, ms) {
+    var last = Date.now(), w = null, t = null, url = null;
+    function tick() {
+      var now = Date.now(), slept = now - last > ms * 2 + 2000;
+      last = now;
+      fn(slept);
+    }
+    try {
+      url = URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)}," + ms + ")"], { type: "text/javascript" }));
+      w = new Worker(url);
+      w.onmessage = tick;
+    } catch (e) { t = setInterval(tick, ms); }
+    return function () {
+      if (w) { w.terminate(); URL.revokeObjectURL(url); }
+      clearInterval(t);
+    };
   }
 
   /* ---------- ICE servers ---------- */
@@ -2995,12 +3017,19 @@ document.addEventListener("click", (e) => {
     conn.on("data", function (d) { self._data(d); });
     conn.on("close", function () { self._end("close"); });
     conn.on("error", function () { self._end("error"); });
-    this.hb = setInterval(function () { self._tick(); }, CFG.heartbeatMs);
+    this.stopHb = every(function (slept) { if (slept) self.lastSeen = Date.now(); self._tick(); }, CFG.heartbeatMs);
   }
   Link.prototype._tick = function () {
     if (!this.alive) return;
     var now = Date.now();
-    if (now - this.lastSeen > CFG.deadAfterMs) { this._end("timeout"); return; }
+    var quiet = now - this.lastSeen;
+    if (quiet > CFG.deadAfterMs) {
+      // A sleeping tab goes quiet without the link being broken. We may not be able
+      // to rebuild it if signaling is down, so only drop it when ICE agrees.
+      var pc = this.conn.peerConnection, ice = pc && pc.iceConnectionState;
+      var limit = ice === "connected" || ice === "completed" ? CFG.hardDeadMs : ice === "disconnected" ? CFG.hardDeadMs / 2 : 0;
+      if (quiet > limit) { this._end("timeout"); return; }
+    }
     this.rx.forEach(function (e, k, m) { if (now - e.at > 30000) m.delete(k); });
     this._raw({ __n: "ping", t: now });
   };
@@ -3052,7 +3081,7 @@ document.addEventListener("click", (e) => {
   };
   Link.prototype._end = function (reason) {
     if (!this.alive) return;
-    this.alive = false; clearInterval(this.hb);
+    this.alive = false; this.stopHb();
     try { this.conn.close(); } catch (e) { }
     if (this.h.onEnd) this.h.onEnd(reason);
   };
@@ -3070,6 +3099,15 @@ document.addEventListener("click", (e) => {
     function restart(ms) {
       if (closed) return;
       clearTimeout(timer);
+      // destroy() closes every data connection, so never do it while players are linked.
+      if (clients.size && peer && !peer.destroyed) {
+        timer = setTimeout(function () {
+          if (closed || !peer) return;
+          if (peer.destroyed) { restart(); return; }
+          if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } restart(); }
+        }, backoff(attempt++));
+        return;
+      }
       var old = peer; peer = null;
       try { if (old) old.destroy(); } catch (e) { }
       timer = setTimeout(boot, ms != null ? ms : backoff(attempt++));
@@ -3154,7 +3192,8 @@ document.addEventListener("click", (e) => {
       },
       kick: function (cid) { var c = clients.get(cid); if (c) c.link.close(); },
       pathInfo: function (cid) { var c = clients.get(cid); return c ? pathInfo(c.link.conn) : Promise.resolve(null); },
-      close: close
+      close: close,
+      accept: accept // also used for links introduced over the relay
     };
   }
 
@@ -3238,7 +3277,7 @@ document.addEventListener("click", (e) => {
 
     function wake() {
       if (closed) return;
-      if (link) { if (Date.now() - link.lastSeen > CFG.deadAfterMs) link.close(); return; }
+      if (link) { link._tick(); return; }
       if (!opening) { attempt = 0; schedule(0); }
     }
     function onVis() { if (document.visibilityState === "visible") wake(); }
@@ -3262,7 +3301,7 @@ document.addEventListener("click", (e) => {
     };
   }
 
-  global.LostNet = { host: host, join: join, config: CFG, loadIce: loadIce };
+  global.LostNet = { host: host, join: join, config: CFG, loadIce: loadIce, Link: Link, every: every };
 })(window);
 
 /* ---- P2P layer (LostNet / PeerJS + LostHybrid relay fallback): host's browser is the host; players try WebRTC first, then encrypted MQTT relay. ---- */
@@ -3275,6 +3314,8 @@ if (typeof LostNet !== "undefined") {
   // If you later add a free Cloudflare or Metered TURN key, put it in LostNet.config.turn here.
 }
 
+const lostCleanName = (s) => String(s || "").trim().replace(/\s+/g, " ");
+const lostValidName = (s) => /^(?=.{3,20}$)[a-zA-Z0-9_]+( [a-zA-Z0-9_]+)*$/.test(s);
 const lostUserName = (u) => u?.displayName || "Player";
 const lostRoomId = (code) => "lostrpg-" + String(code).toLowerCase(); // kept for compatibility / display
 
@@ -3428,10 +3469,10 @@ function lostAssignPlayer(button) {
 function lostAddPlayer() {
   if (!admin) return;
   const el = $("#pl-new"),
-    name = (el?.value || "").trim();
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(name)) {
+    name = lostCleanName(el?.value);
+  if (!lostValidName(name)) {
     alert(
-      "Player name must be 3–20 characters: letters, numbers or underscore (same name they will use to join).",
+      "Player name must be 3–20 characters: letters, numbers, _ or spaces between words (same name they will use to join).",
     );
     return;
   }
@@ -3519,7 +3560,21 @@ function lostClientData(msg) {
   }
 }
 
+/* Stop the host's screen (and so the computer) from idling to sleep while the tab is visible. */
+let lostWakeLock = null;
+async function lostKeepAwake() {
+  if (lostRole !== "host" || document.visibilityState !== "visible" || !navigator.wakeLock) return;
+  if (lostWakeLock && !lostWakeLock.released) return;
+  try {
+    lostWakeLock = await navigator.wakeLock.request("screen");
+    if (lostRole !== "host") lostWakeLock.release();
+  } catch (e) {} // refused, e.g. battery saver
+}
+document.addEventListener("visibilitychange", lostKeepAwake);
+
 function lostLeave() {
+  lostWakeLock?.release().catch(() => {});
+  lostWakeLock = null;
   const wasPlayer = lostRole === "player";
   clearTimeout(lostBcastTimer);
   const n = lostNet;
@@ -3561,6 +3616,7 @@ function lostStartHost(room) {
   }
   lostAuthMessage("Starting session…");
   lostRole = "host";
+  lostKeepAwake();
   lostRoom = room;
   lostNetChip("wait");
   lostNet = LostHybrid.host(room, {
@@ -3586,8 +3642,8 @@ function lostStartHost(room) {
       render();
     },
     onPeerJoin(cid, name, isReconnect) {
-      const clean = String(name || "").trim();
-      if (!/^[a-zA-Z0-9_]{3,20}$/.test(clean)) {
+      const clean = lostCleanName(name);
+      if (!lostValidName(clean)) {
         lostNet.send(cid, { t: "error", msg: "Invalid name." });
         lostNet.kick(cid);
         return;
@@ -3716,10 +3772,10 @@ function lostAuthAction(action) {
     return;
   }
   if (lostNet || lostRole) return;
-  const name = $("#auth-username").value.trim(),
+  const name = lostCleanName($("#auth-username").value),
     room = $("#auth-password").value.trim().toLowerCase();
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(name)) {
-    lostAuthMessage("Name must be 3–20 characters: letters, numbers or underscore.");
+  if (!lostValidName(name)) {
+    lostAuthMessage("Name must be 3–20 characters: letters, numbers, _ or spaces between words.");
     return;
   }
   if (!/^[a-z0-9](?:[a-z0-9_-]{2,28})[a-z0-9]$/.test(room)) {
