@@ -165,15 +165,15 @@ ${admin ? `<div class="r3"><div><label>STAT DE ACERTO</label><select data-nw="${
 ${area(p + ".d", w.d, "Notas / efeitos", 2)}${w.n && canR ? `<div class="row"><button class="b am" data-a="nw" data-op="hit" data-i="${i}">ACERTAR</button>${w.f ? `<button class="b rd" data-a="nw" data-op="dmg" data-i="${i}">DANO</button>` : ""}</div>` : ""}</div>`;
   }).join("");
 
-  /* Perícias = named custom rolls (no stamina cost) */
+  /* Perícias = custom dice rolls, NdS+B (no stamina cost). Old stat-based entries still roll their stat. */
   const pericias = (c) => {
     const list = c.nw?.pericias || [];
     if (!list.length) return '<div class="mt">— nenhuma perícia —</div>';
     return list.map((s, i) => {
       s = s || {};
       const p = `nw.pericias.${i}`;
-      return `<div class="nwslot"><div class="row sp"><b class="o">${admin ? "" : esc(s.n || "Perícia")}</b><span class="row">${typeof canRollCharacter === "function" && canRollCharacter(c) && s.n ? `<button class="b s am" data-a="nw" data-op="pericia" data-i="${i}">ROLAR</button>` : ""}${admin ? `<button class="b s rd" data-a="nw" data-op="delpericia" data-i="${i}">✕</button>` : ""}</span></div>
-${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" placeholder="Nome da perícia" style="flex:2"><select data-nw="${p}.stat" style="flex:1">${opts([["", "sem rolagem"], ...K.map((k) => [k, k])], s.stat || "")}</select></div>` : `<div class="mt">${s.stat ? "Rola " + esc(s.stat) : "Sem rolagem"}</div>`}${area(p + ".d", s.d, "Descrição / efeito", 2)}</div>`;
+      return `<div class="nwslot"><div class="row sp"><b class="o">${admin ? "" : esc(s.n || "Perícia")}</b><span class="row">${typeof canRollCharacter === "function" && canRollCharacter(c) && (s.f ? R(s.f) : s.stat) ? `<button class="b s am" data-a="nw" data-op="pericia" data-i="${i}">ROLAR</button>` : ""}${admin ? `<button class="b s rd" data-a="nw" data-op="delpericia" data-i="${i}">✕</button>` : ""}</span></div>
+${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" placeholder="Nome da perícia" style="flex:2"><input data-nw="${p}.f" value="${esc(s.f || "")}" placeholder="${s.stat ? "Rola " + esc(s.stat) : "2d20+3"}" aria-label="Rolagem (NdS+B)" autocapitalize="off" style="flex:1;min-width:0"></div>${s.f && !R(s.f) ? '<div class="pz">Rolagem inválida. Use NdS+B, ex.: 2d20+3.</div>' : ""}` : `<div class="mt">${s.f ? "Rola " + esc(s.f) : s.stat ? "Rola " + esc(s.stat) : "Sem rolagem"}</div>`}${area(p + ".d", s.d, "Descrição / efeito", 2)}</div>`;
     }).join("");
   };
 
@@ -261,7 +261,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
 <label>Sua história <span class="mt">(Não mencione o lorde das sombras. Mas você sabe que uma hora ele apareceu, e ele é seu objetivo.)</span></label>${area("nw.info.story", i.story, "⚿> …", 4)}
 ${stats(c)}`
           : tab === "cmb" ? `<div class="nwhead">ARMAS</div><div class="nwgrid">${weapons(c)}</div>
-<div class="row sp"><div class="nwhead" style="flex:1">PERÍCIAS <span class="mt">(rolagens nomeadas — sem custo de stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addpericia">+ PERÍCIA</button>' : ""}</div><div class="nwgrid">${pericias(c)}</div>
+<div class="row sp"><div class="nwhead" style="flex:1">PERÍCIAS <span class="mt">(rolagens custom — sem custo de stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addpericia">+ PERÍCIA</button>' : ""}</div><div class="nwgrid">${pericias(c)}</div>
 <div class="row sp"><div class="nwhead" style="flex:1">AÇÕES ESPECIAIS <span class="mt">(consomem stamina)</span></div>${admin ? '<button class="b s am" data-a="nw" data-op="addskill">+ AÇÃO</button>' : ""}</div><div class="nwgrid">${acoes(c)}</div>`
           : `<div class="row sp"><div class="nwhead" style="flex:1">INVENTÁRIO · <span class="${used > slotCount ? "pz" : "o"}">${used}/${slotCount}</span> <span class="mt">(2 + CARNE)</span></div>${admin ? `<span class="row"><button class="b s" data-a="nw" data-op="slot" data-d="-1">−</button><button class="b s" data-a="nw" data-op="slot" data-d="1">+</button></span>` : ""}</div>
 <div class="inv">${inv}</div>${admin ? '<div class="row" style="margin-top:4px"><input id="nwadd" placeholder="Novo item…" style="flex:1"><button class="b am" data-a="nw" data-op="addi">ADICIONAR</button></div>' : ""}`;
@@ -304,12 +304,13 @@ ${stats(c)}`
       }
       case "pericia": {
         const s = c.nw.pericias[+d.i];
-        return s.stat ? doRoll(c, s.stat, "Perícia · " + s.n) : show(c.name, "Perícia · " + s.n, R("1d2"), []);
+        const label = "Perícia · " + (s.n || s.f || s.stat);
+        return s.f ? show(c.name, label, R(s.f), []) : doRoll(c, s.stat, label);
       }
       case "toggle": return e((w) => { const [k, i] = d.p.split("."); w[k][i].off = !w[k][i].off; });
       case "addskill": return e((w) => w.skills.push({ n: "", cost: 1, stat: "", d: "" }));
       case "delskill": return e((w) => w.skills.splice(+d.i, 1));
-      case "addpericia": return e((w) => w.pericias.push({ n: "", stat: "", d: "" }));
+      case "addpericia": return e((w) => w.pericias.push({ n: "", f: "", d: "" }));
       case "delpericia": return e((w) => w.pericias.splice(+d.i, 1));
       case "slot": return e((w) => {
         // Manual override of inventory slots
