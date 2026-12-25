@@ -212,3 +212,43 @@ body.dt #shared-initiative>.tb{border-bottom:0!important;color:var(--dim)!import
 body.dt #rd-badge{border-color:var(--yl)!important;box-shadow:4px 4px 0 var(--faint)!important}
 body.dt.in-battle #rd-badge{border-color:var(--red)!important;box-shadow:4px 4px 0 var(--red)!important}
 body.dt .ini.next{border-left:3px dashed var(--yl)}
+
+/* ---- phone layout ------------------------------------------------------------- */
+body.dt #auth-gate>.gate-card{min-width:0;max-width:100%}
+body.dt #auth-gate .seg{flex-wrap:wrap}
+body.dt #auth-gate .seg .b{flex:1 1 auto}
+body.dt #auth-gate :is(.pd,.gate-gm,.ab){min-width:0}
+body.dt #auth-gate summary.b{white-space:normal;text-align:center}
+@media(max-width:700px){
+  body.dt #auth-gate{grid-template-columns:minmax(0,1fr)}
+  /* compact header: title, then one swipeable row of controls */
+  body.dt .bar{padding-block:6px;gap:6px}
+  body.dt header,body.dt .bar{min-width:0;max-width:100vw}
+  body.dt .bar .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;min-width:0;max-width:calc(100vw - 20px)}
+  body.dt .bar .b,body.dt .bar .chip{min-height:36px;display:inline-flex;align-items:center;font-size:16px!important}
+  /* all five tabs on one line */
+  body.dt #ui-tabs{flex-wrap:nowrap;overflow-x:auto;gap:4px}
+  body.dt #ui-tabs .b{flex:1 0 auto;padding:0 1px;font-size:14px!important;letter-spacing:-.5px;border-width:1px!important}
+  /* TP: horizontal meter in the free space of the bottom dock, content gets full width */
+  body.dt main{padding-right:max(10px,env(safe-area-inset-right,0px))}
+  body.dt #dt-tp{display:flex;align-items:center;gap:6px;top:auto;left:156px;right:8px;
+    bottom:calc(env(safe-area-inset-bottom,0px) + 6px);height:52px;z-index:80}
+  body.dt #dt-tp[hidden],body.dt:has(#auth-gate[style*="grid"]) #dt-tp{display:none}
+  body.dt .tpn{flex-direction:row;padding:0;font-size:20px}
+  body.dt .tpn i{margin:0 0 0 6px}
+  body.dt .tpbar{flex:1;height:18px;clip-path:none}
+  body.dt .tpf{top:0;right:auto;height:100%!important;width:var(--v);border-top:0}
+  body.dt .tpb{display:flex;margin:0}
+  body.dt .tpb .b{width:40px}
+  /* "+ new character" tile must not use the portrait grid */
+  body.dt .card.add{display:flex;align-items:center;justify-content:center;min-height:72px}
+  /* sheet: full-width title, HP controls in one even row */
+  body.dt #v>.tb>span{flex:1 0 100%}
+  body.dt #v>.tb>.row{width:100%;gap:6px}
+  body.dt #v>.tb .b{flex:1 1 0;padding:0 4px}
+  body.dt .dt-sheet-top{grid-template-columns:minmax(0,1fr)!important}
+  body.dt .dt-sheet-top .dt-im{width:96px!important;justify-self:center}
+  body.dt .dt-sheet-hp .nwsc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  body.dt .dt-sheet-hp .nwsc .nwv{grid-column:1/-1;grid-row:1;display:none}
+  body.dt .dt-sheet-hp .nwsc .b{min-width:0;width:100%!important}
+}

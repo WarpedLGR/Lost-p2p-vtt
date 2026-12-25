@@ -37,7 +37,7 @@ const DT = (() => {
     tp.hidden = el.hidden = !active();
     if (!active()) return;
     const ad = !!admin, v = clamp(S.tp);
-    tp.innerHTML = `<div class="tpn" role="progressbar" aria-label="TP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><b>T</b><b>P</b><i>${v >= 100 ? "MAX" : v}</i>${v >= 100 ? "" : "<u>%</u>"}</div><div class="tpbar" aria-hidden="true"><span class="tpf" style="height:${v}%"></span></div>${ad ? `<div class="tpb"><button type="button" class="b s" data-dt="tp" data-d="5" aria-label="TP plus 5">+5</button><button type="button" class="b s" data-dt="tp" data-d="-5" aria-label="TP minus 5">−5</button></div>` : ""}`;
+    tp.innerHTML = `<div class="tpn" role="progressbar" aria-label="TP" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><b>T</b><b>P</b><i>${v >= 100 ? "MAX" : v}</i>${v >= 100 ? "" : "<u>%</u>"}</div><div class="tpbar" aria-hidden="true"><span class="tpf" style="height:${v}%;--v:${v}%"></span></div>${ad ? `<div class="tpb"><button type="button" class="b s" data-dt="tp" data-d="5" aria-label="TP plus 5">+5</button><button type="button" class="b s" data-dt="tp" data-d="-5" aria-label="TP minus 5">−5</button></div>` : ""}`;
     el.innerHTML = `<div class="tb"><span>▣ TEAM ITEMS</span><span>${S.inv.length}</span></div><div class="pd">
       ${S.inv.map((t, i) => `<div class="row sp"><span>■ ${esc2(t)}</span>${ad ? `<button type="button" class="b s" data-dt="rm" data-i="${i}" aria-label="Remove ${esc2(t)}">✕</button>` : ""}</div>`).join("") || '<div class="mt">Empty.</div>'}
       ${ad ? `<div class="row"><input id="dt-add" aria-label="New item" placeholder="Item"><button type="button" class="b am" data-dt="add">ADD</button></div>` : ""}</div>
