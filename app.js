@@ -721,7 +721,7 @@ const card = (r) => {
     where = r.libraryId
       ? `<span class="chip">${esc(LIBS.find((x) => x.id == r.libraryId)?.name || "LIBRARY")}</span>`
       : "";
-  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"${/^#[0-9a-f]{6}$/i.test(c.color || "") ? ` style="--dt-c:${c.color}"` : ""}><div class="tb"><span class="row" style="gap:4px">${c.mirror && Mode.has("mirror") ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${Mode.has("mirror") ? sb(c) : ""}</span><span class="row">${where}${Mode.has("shield") ? `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>` : ""}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${Mode.has("regen") ? `<span class="chip">REGEN ${c.regen}/TR</span>` : ""}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${Mode.has("status") ? fxc(c) : ""}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
+  return `<div class="w card${BT.on && BT.order[BT.i]?.id == c.id ? " now" : ""}" data-id="${c.id}"${/^#[0-9a-f]{6}$/i.test(c.color || "") ? ` style="--dt-c:${c.color}"` : ""}><div class="tb"><span class="row" style="gap:4px">${c.mirror && Mode.has("mirror") ? "DYAKIER / REIKYAD" : esc(c.name.toUpperCase())}${Mode.has("mirror") ? sb(c) : ""}</span><span class="row">${where}${Mode.has("shield") ? `<span class="${c.fx?.shieldbreak ? "grey chip" : "o"}">${c.shield ? "▽" + c.shield : ""}</span>` : ""}<button class="b s" data-a="hidecard" data-i="${c.id}" title="Hide this card on this device only">HIDE</button></span></div><div class="pd cd"><div class="th">${im(c)}</div><div class="in"><div class="nm">${esc(c.name)}</div>${c.fx?.isBoss ? `<span class="chip o">BOSS · ${c.libraryId ? "BASE HP" : `${bossSceneMultiplier()}× HP`}</span>` : ""}${bar(...c.hp, "hp")}${bar(...c.san, "sn")}${Mode.id === "nightway" && typeof NW !== "undefined" && NW.summary ? NW.summary(c) : ""}${Mode.has("regen") ? `<span class="chip">REGEN ${c.regen}/TR</span>` : ""}${typeof lostVitalsControls === "function" ? lostVitalsControls(c, true) : ""}${Mode.has("status") ? fxc(c) : ""}${c.last ? `<div class="lb"><span>LAST</span><span>${esc(c.last)}</span></div>` : ""}</div></div>${admin ? `<div class="pd row" style="padding-top:0"><button class="b s${r.libraryId ? " am" : ""}" data-a="${r.libraryId ? "deploy" : "store"}" data-i="${r.id}">${r.libraryId ? "＋ ADD TO SCENE" : "▣ HIDE TO LIBRARY"}</button></div>` : ""}</div>`;
 };
 function workspaceTools() {
   const isLibraryScene =
@@ -825,6 +825,7 @@ function renderSidebars() {
       ? '<div class="player-lock-hint">PRIVATE LIBRARY · kept in this author browser and excluded from the shared player campaign.</div>'
       : "";
   setH(lc, pick + sortControl + controls + privacyNote + entries);
+  if (typeof gmDock === "function") gmDock();
 }
 function enemyCard(e, i) {
   return `<div class="w enemy-card"><div class="tb"><b>☠ ${esc(e.n || "Enemy " + (i + 1))}</b><span class="row"><span class="chip">ENEMY</span>${admin ? `<button class="b s rd" data-a="endel" data-i="${i}">✕ DELETE</button>` : ""}</span></div><div class="pd"><div class="r3"><div><label>NAME</label>${admin ? `<input data-en="${i}" data-k="n" value="${esc(e.n || "")}" placeholder="Enemy name">` : `<b>${esc(e.n || "Enemy")}</b>`}</div><div><label>INITIATIVE DICE</label>${admin ? `<input data-en="${i}" data-k="f" value="${esc(e.f || "1d20")}" placeholder="1d20+3">` : `<b>${esc(e.f || "1d20")}</b>`}</div><div><label>HP</label>${admin ? `<div class="row"><input type="number" data-en="${i}" data-k="hp" value="${num(e.hp)}" title="Current HP" style="min-width:0"><span>/</span><input type="number" data-en="${i}" data-k="hpMax" value="${num(e.hpMax)}" title="Maximum HP" style="min-width:0"></div>` : `<b>${num(e.hp)}/${num(e.hpMax)} HP</b>`}</div></div><div><label>DESCRIPTION / NOTES</label>${admin ? `<textarea data-en="${i}" data-k="d" rows="2" placeholder="Enemy details…">${esc(e.d || "")}</textarea>` : `<div class="mt">${esc(e.d || "—")}</div>`}</div></div></div>`;
@@ -1190,6 +1191,7 @@ function bturn() {
     );
 }
 function bchip() {
+  if (typeof gmDock === "function") gmDock();
   const e = $("#bch"),
     order = Array.isArray(BT.order) ? BT.order : [],
     x = BT.on ? order[BT.i] : null;
@@ -2099,7 +2101,7 @@ const XP = {
         n.hp[0] = cl(n.hp[0] - d, 0, n.hp[1]);
         n.san[0] = cl(n.san[0] - s, 0, n.san[1]);
         n.last =
-          [h && "HP −" + h, s && `${sanLbl} −` + s].filter(Boolean).join(" · ") +
+          [h && `HP ${h < 0 ? "+" : "−"}${Math.abs(h)}`, s && `${sanLbl} ${s < 0 ? "+" : "−"}${Math.abs(s)}`].filter(Boolean).join(" · ") +
           ` (${hms().slice(0, 5)})`;
       }, id);
       $("#dh").value = $("#ds").value = "";

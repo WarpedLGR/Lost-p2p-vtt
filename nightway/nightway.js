@@ -99,6 +99,7 @@ const NW = (() => {
     (sum, item) => sum + Math.max(0, Math.floor(num(item?.qty))), 0,
   );
   const resourceSummary = (c) => {
+    if (dtOn()) return "";
     const r = c.nw?.resources || {};
     return `<div class="nw-resource-summary" aria-label="Resumo de recursos">
       <span title="Munição">✎${resourceTotal(r.ammo)}</span>
@@ -308,7 +309,7 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
       const weaponsList = w.weapons || [{}, {}],
         armorList = w.armor || [{}, {}, {}],
         accList = w.acc || [{}, {}];
-      const tab = (typeof TAB !== "undefined" && ["imp", "cmb", "inv", "res"].includes(TAB)) ? TAB : "main",
+      const tab = (typeof TAB !== "undefined" && ["imp", "cmb", "inv", ...(dtOn() ? [] : ["res"])].includes(TAB)) ? TAB : "main",
         used = (c.inv || []).length,
         slotCount = slots(c);
       const inv = Array.from({ length: Math.max(slotCount, used) }, (_, j) =>
@@ -332,7 +333,7 @@ ${stats(c)}`
       const html = `<div class="tb"><span>▸ ${esc(c.name)}</span><span class="row">${typeof sb === "function" ? sb(c) : ""}<button class="b s" data-a="nwexpchar" title="Baixar só este personagem (.json)">⇧ EXPORTAR</button>${admin ? '<button class="b s" data-a="edit">EDIT</button>' : ""}<button class="b s" data-a="close">FECHAR</button></span></div>
 <div class="pd sh nwm"><div><div class="im">${im(c, "SEM IMAGEM")}</div></div><div>
 <div class="two nw-two-vitals">${bar(h[0], h[1], "hp")}${bar(s[0], s[1], "sn")}</div>${resourceSummary(c)}${typeof lostVitalsControls === "function" ? lostVitalsControls(c) : ""}
-<div class="row nwtabs">${[["main", "PERSONAGEM"], ["cmb", "COMBATE"], ["inv", "INVENTÁRIO"], ["imp", "ARMADURA"], ["res", "RECURSOS"]].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${tab == k}">${t}</button>`).join("")}</div>${body}</div></div>`;
+<div class="row nwtabs">${[["main", "PERSONAGEM"], ["cmb", "COMBATE"], ["inv", "INVENTÁRIO"], ["imp", "ARMADURA"], ...(dtOn() ? [] : [["res", "RECURSOS"]])].map(([k, t]) => `<button class="b${tab == k ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${tab == k}">${t}</button>`).join("")}</div>${body}</div></div>`;
       const el = $("#v");
       if (el) {
         el._h = null;
@@ -455,5 +456,5 @@ ${stats(c)}`
       mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); if (p.startsWith("nw.resources.")) init(n); });
     });
   }
-  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, STATS: K, MIN, MAX, BASE_STAT };
+  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, summary: resourceSummary, STATS: K, MIN, MAX, BASE_STAT };
 })();
