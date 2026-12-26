@@ -85,7 +85,7 @@ body.dt .hp i:not(.im):not(.im *):not(img){background-color:var(--red)!important
 body.dt .lb{font-size:17px;color:var(--dim)}
 body.dt .nwv{font:14px "Press Start 2P",monospace!important;color:#fff;min-width:3ch;text-align:center}
 body.dt .nwsn b,body.dt .nm{font:22px/1.1 VT323,monospace!important;letter-spacing:1px;color:#fff}
-body.dt .th,body.dt .im{border:2px solid var(--line)!important;background:#000}
+body.dt .th,body.dt .im{border:0!important;background:#000}
 body.dt .nw-notch,body.dt [class*="notch"]{border:2px solid var(--line)!important;background:#000!important;outline:0!important;box-shadow:none!important}
 body.dt .nw-notch.on{background:#000!important;border-color:var(--yl)!important;box-shadow:inset 0 0 0 3px var(--yl)!important}
 
@@ -164,10 +164,10 @@ body.dt #ui-tabs .b{flex:1 0 auto;padding:0 12px}
 @media(max-width:700px){body.dt #ui-tabs{overflow-x:visible;min-width:0;max-width:100%;flex-wrap:wrap}body.dt #ui-tabs .b{flex:1 1 30%;min-width:0;padding:0 4px;font-size:16px!important}body.dt .nwsc{flex-wrap:wrap;justify-content:center;min-width:0;max-width:100%}body.dt .dt-sheet-hp .nwstat{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "step" "mod"}body.dt .dt-sheet-hp .nwsd .chip{justify-self:start}body.dt .nwsc .b{min-width:34px;padding:0 4px!important;font-size:16px!important}}
 
 /* ---- party rows: small icon · name · HP value · green bar -------------------- */
-body.dt .card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-areas:"ic hd" "ic in" "ad ad";column-gap:10px;padding:8px}
+body.dt .card{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-areas:"ic hd" "ic in" "ad ad";column-gap:10px;padding:8px}
 body.dt .card>.tb{grid-area:hd;background:transparent!important;border:0!important;padding:0;min-height:0}
 body.dt .card>.pd.cd{display:contents}
-body.dt .card .th{grid-area:ic;width:44px;height:44px;align-self:start;border:2px solid var(--line)!important}
+body.dt .card .th{grid-area:ic;width:72px;height:72px;align-self:start;border:0!important}
 body.dt .card .in{grid-area:in;min-width:0}
 body.dt .card .in>.nm,body.dt .card .in>.lb{display:none}
 body.dt .card .in .row>.mt{display:none}
@@ -182,9 +182,9 @@ body.dt .nw-vitals .dttp{height:14px;margin:0;border:0!important;background:#0b3
 body.dt .nw-vitals .dttp i:not(.im):not(.im *):not(img){background-color:var(--dt-c,var(--fg))!important;background-image:none!important;transition:width .25s steps(5)}
 
 /* ---- sheet portrait ------------------------------------------------------------ */
-body.dt .dt-im{width:128px;height:128px;max-width:none;margin:0 0 10px;border:2px solid var(--line)!important;background:#000}
+body.dt .dt-im{width:200px;height:200px;max-width:none;margin:0 0 10px;border:0!important;background:#000}
 body.dt .im>span,body.dt .th>span{color:var(--dim);font-size:14px;text-align:center}
-@media(max-width:700px){body.dt .dt-im{width:96px;height:96px}}
+@media(max-width:700px){body.dt .dt-im{width:144px;height:144px}}
 
 /* ---- backdrop: two parallax layers of thin red rhombus lines --------------- */
 /* DELTATWIST backdrop: pure black with two layers of thin red rhombus lines drifting diagonally (parallax).
@@ -247,7 +247,7 @@ body.dt #auth-gate summary.b{white-space:normal;text-align:center}
   body.dt #v>.tb>.row{width:100%;gap:6px}
   body.dt #v>.tb .b{flex:1 1 0;padding:0 4px}
   body.dt .dt-sheet-top{grid-template-columns:minmax(0,1fr)!important}
-  body.dt .dt-sheet-top .dt-im{width:96px!important;justify-self:center}
+  body.dt .dt-sheet-top .dt-im{width:144px!important;justify-self:center}
   body.dt .dt-sheet-hp .nwsc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   body.dt .dt-sheet-hp .nwsc .nwv{grid-column:1/-1;grid-row:1;display:none}
   body.dt .dt-sheet-hp .nwsc .b{min-width:0;width:100%!important}

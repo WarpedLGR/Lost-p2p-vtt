@@ -42,6 +42,7 @@ const NW = (() => {
     while (w.acc.length < 2) w.acc.push({});
     while (w.weapons.length < 2) w.weapons.push({});
     n.inv ??= [];
+    if (dtOn()) dtInit(n);
     // NIGHTWAY resources are character data, so they persist in saves and live session snapshots.
     // DELTATWIST shares this adapter but intentionally does not use the NIGHTWAY resource system.
     if (!dtOn()) {
@@ -65,6 +66,24 @@ const NW = (() => {
     return w;
   };
   const FN = Object.create(null);
+  /* ---- DELTATWIST gear: one weapon (nw.dtw) and two armor pieces (nw.dta) ---- */
+  const DT_CAP = { HP: 20, TP: 5, roll: 15 }; // max per bonus line
+  const dtCap = (t) => DT_CAP[t] || DT_CAP.roll;
+  const dtInit = (n) => {
+    const w = n.nw;
+    w.dtw ??= {};
+    if (!Array.isArray(w.dta)) w.dta = [];
+    for (let i = 0; i < 2; i++) {
+      const a = (w.dta[i] ||= {});
+      if (!Array.isArray(a.b)) a.b = [];
+      for (let j = 0; j < 3; j++) {
+        const x = (a.b[j] ||= { t: "", v: 0 });
+        x.v = x.t ? cl(Math.round(num(x.v)) || 1, 1, dtCap(x.t)) : 0;
+      }
+    }
+  };
+  const dtBonus = (c, t) => (c.nw?.dta || []).slice(0, 2).reduce((sum, a) =>
+    sum + (a?.off ? 0 : (a?.b || []).reduce((s, x) => s + (x?.t === t ? num(x.v) : 0), 0)), 0);
   const items = (c) => [...(c.nw?.armor || []), ...(c.nw?.acc || [])];
   const parseMod = (s) => {
     const out = [];
@@ -80,7 +99,8 @@ const NW = (() => {
   function mods(c) {
     init(c);
     const m = { roll: 0, hpmax: 0, sanmax: 0, regen: 0, dmg: 0, hpMultiplier: 1, initiativeFirst: false, stat: Object.fromEntries(K.map((k) => [k, 0])) };
-    items(c).forEach((p) => {
+    if (dtOn()) m.hpArmor = m.hpmax = dtBonus(c, "HP");
+    else items(c).forEach((p) => {
       if (!p || p.off) return;
       delete p.err;
       parseMod(p.mod).forEach((g) => (g.t.startsWith("stat:") ? (m.stat[g.t.slice(5)] += g.v) : (m[g.t] += g.v)));
@@ -122,11 +142,13 @@ const NW = (() => {
     const kept = best ? Math.max(...d) : Math.min(...d), sum = d.reduce((a, x) => a + x, 0);
     return { p, n, best, d, kept, sum };
   }
-  function ini(c) { const r = rollK(c, dtOn() ? "AGILITY" : "SANGUE"); return { t: r.kept, d: r.d, b: 0 }; }
+  function ini(c) { const r = rollK(c, dtOn() ? "AGILITY" : "SANGUE"); const b = dtOn() ? dtBonus(c, "AGILITY") : 0; return { t: r.kept + b, d: r.d, b }; }
   function doRoll(c, k, title, extra = []) {
     const r = rollK(c, k), drop = r.sum - r.kept, e = [...extra];
     if (drop) e.push(["dados descartados", -drop]);
-    const x = { f: lbl(r.p), d: r.d, z: 20, s: r.sum, b: 0, t: r.sum, lo: 1 + drop, hi: 20 + drop, k: 1 };
+    const bonus = dtOn() ? dtBonus(c, k) : 0;
+    if (bonus) e.push(["armor", bonus]);
+    const x = { nb: bonus, f: lbl(r.p), d: r.d, z: 20, s: r.sum, b: 0, t: r.sum, lo: 1 + drop, hi: 20 + drop, k: 1 };
     show(c.name, `${title || k} (${lbl(r.p)})`, x, e);
   }
   const mDmg = (c) => c.mod?.dmg || 0;
@@ -281,6 +303,28 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
     el.style.setProperty("--nw-top", (h && /sticky|fixed/.test(getComputedStyle(h).position) ? h.offsetHeight : 0) + "px");
   }
 
+  const dtGear = (c) => {
+    const ed = canEdit(), w = c.nw.dtw, keys = dtKeys(c);
+    const canR = typeof canRollCharacter === "function" && canRollCharacter(c);
+    const sel = (path, list, v, label) => `<select data-nw="${path}" aria-label="${label}">${opts(list, v || "")}</select>`;
+    const hit = w.stat || "STRENGTH";
+    const weapon = `<div class="nwhead">WEAPON</div><div class="nwslot"><b class="o">${esc(w.n || "Weapon")}</b>${ed ? inp("nw.dtw.n", w.n, "Weapon name") : ""}
+${ed ? `<div class="r3"><div><label>HIT STAT</label>${sel("nw.dtw.stat", keys.map((k) => [k, k]), hit, "Hit stat")}</div><div><label>DAMAGE (NdS+B)</label><input data-nw="nw.dtw.f" value="${esc(w.f || "")}" placeholder="2d6+4"></div></div>` : `<div class="mt">Hit: ${esc(hit)} · Damage: ${esc(w.f || "—")}</div>`}
+${w.f && !R(w.f) ? '<div class="pz">Invalid damage formula</div>' : ""}${area("nw.dtw.d", w.d, "Notes / effects", 2)}
+${w.n && canR ? `<div class="row"><button class="b am" data-a="nw" data-op="hit">HIT</button>${w.f && R(w.f) ? '<button class="b rd" data-a="nw" data-op="dmg">DAMAGE</button>' : ""}</div>` : ""}
+<div class="nw-damage"><span>damage</span>${[1, 2].map((n) => `<input type="checkbox" data-nw="nw.dtw.damage${n}" aria-label="damage ${n}"${w["damage" + n] ? " checked" : ""}${ed ? "" : " disabled"}>`).join("")}</div></div>`;
+    const name = (t) => (t === "TP" ? "TP GAIN" : t);
+    const armor = c.nw.dta.slice(0, 2).map((a, i) => {
+      const p = `nw.dta.${i}`;
+      const lines = ed
+        ? a.b.map((x, j) => `<div class="row">${sel(`${p}.b.${j}.t`, [["", "— no bonus —"], ...[...new Set([...keys, "HP", "TP", ...(x.t ? [x.t] : [])])].map((t) => [t, name(t)])], x.t, "Bonus target")}${x.t ? `<input type="number" min="1" max="${dtCap(x.t)}" data-nw="${p}.b.${j}.v" value="${x.v}" aria-label="Bonus value (max ${dtCap(x.t)})" style="width:72px">` : ""}</div>`).join("")
+        : a.b.filter((x) => x.t).map((x) => `<span class="chip o">${esc(name(x.t))} +${num(x.v)}</span>`).join("");
+      return `<div class="nwslot${a.off ? " off" : ""}"><div class="row sp"><b class="o">ARMOR ${"AB"[i]}</b>${ed ? `<button class="b s${a.off ? "" : " on"}" data-a="nw" data-op="toggle" data-p="dta.${i}">${a.off ? "OFF" : "ACTIVE"}</button>` : a.off ? '<span class="chip">OFF</span>' : ""}</div>
+${inp(p + ".n", a.n, "Armor name")}${area(p + ".d", a.d, "Description", 2)}${lines}</div>`;
+    }).join("");
+    return `${weapon}<div class="nwhead">ARMOR</div>${ed ? `<div class="mt">Max per line: stat roll +${DT_CAP.roll} · HP +${DT_CAP.HP} · TP gain +${DT_CAP.TP}</div>` : ""}<div class="nwgrid">${armor}</div>`;
+  };
+
   function dtView(c) {
     try {
       init(c);
@@ -289,9 +333,9 @@ ${admin ? `<div class="row"><input data-nw="${p}.n" value="${esc(s.n || "")}" pl
       const kind = ed ? `<select data-nw="nw.info.kind">${["Human", "Monster", "Darkner"].map((k) => `<option ${i.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select>` : `<span>${esc(i.kind)}</span>`;
       const st = dtKeys(c).map((k) => {
         const b = base(c, k);
-        return `<div class="nwstat"><div class="nwsn"><b>${k}</b></div><div class="nwsc">${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="-1" aria-label="Decrease ${k}">−</button>` : ""}<span class="nwv">${b}</span>${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="1" aria-label="Increase ${k}">+</button>` : ""}<button class="b s" data-a="nw" data-op="roll" data-k="${k}">ROLL · ${lbl(eff(c, k))}</button></div></div>`;
+        return `<div class="nwstat"><div class="nwsn"><b>${k}</b></div><div class="nwsc">${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="-1" aria-label="Decrease ${k}">−</button>` : ""}<span class="nwv">${b}</span>${ed ? `<button class="b s" data-a="nw" data-op="st" data-k="${k}" data-d="1" aria-label="Increase ${k}">+</button>` : ""}<button class="b s" data-a="nw" data-op="roll" data-k="${k}">ROLL · ${lbl(eff(c, k))}${dtBonus(c, k) ? " " + sg(dtBonus(c, k)) : ""}</button></div></div>`;
       }).join("");
-      const html = `<div class="tb"><span style="color:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "inherit"}">▸ ${esc(c.name)}</span><div class="row"><button class="b s" data-a="nwexpchar">EXPORT</button>${admin ? `<button class="b s" data-a="edit">EDIT</button>` : ""}<button class="b s" data-a="close">CLOSE</button></div></div><div class="pd"><div class="im dt-im">${im(c, "NO IMAGE")}</div>${fld("Name", "name", c.name)}<div class="dtf"><label>Kind</label>${kind}</div>${fld("Age", "nw.info.age", i.age)}<div class="dtf"><label>Colour</label>${ed ? `<input type="color" data-nw="color" value="${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#ffffff"}" aria-label="Character colour">` : `<span class="dtsw" style="background:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#fff"}"></span>`}</div>${fld("Gift", "nw.info.gift", i.gift, 'placeholder="Describe the ability"')}<div class="nwhead">HP</div><div class="nwstat"><div class="nwsc">${ed ? [-10, -5].map((n) => `<button class="b s" data-a="nw" data-op="hp" data-d="${n}" aria-label="Lose ${-n} HP">−${-n}</button>`).join("") : ""}<span class="nwv">${c.hp[0]}/${c.hp[1]}</span>${ed ? [5, 10].map((n) => `<button class="b s" data-a="nw" data-op="hp" data-d="${n}" aria-label="Gain ${n} HP">+${n}</button>`).join("") : ""}</div>${bar(c.hp[0], c.hp[1], "hp")}</div><div class="nwhead">STATS</div>${st}</div>`;
+      const html = `<div class="tb"><span style="color:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "inherit"}">▸ ${esc(c.name)}</span><div class="row"><button class="b s" data-a="nwexpchar">EXPORT</button>${admin ? `<button class="b s" data-a="edit">EDIT</button>` : ""}<button class="b s" data-a="close">CLOSE</button></div></div><div class="pd"><div class="im dt-im">${im(c, "NO IMAGE")}</div>${fld("Name", "name", c.name)}<div class="dtf"><label>Kind</label>${kind}</div>${fld("Age", "nw.info.age", i.age)}<div class="dtf"><label>Colour</label>${ed ? `<input type="color" data-nw="color" value="${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#ffffff"}" aria-label="Character colour">` : `<span class="dtsw" style="background:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#fff"}"></span>`}</div>${fld("Gift", "nw.info.gift", i.gift, 'placeholder="Describe the ability"')}<div class="nwhead">HP</div><div class="nwstat"><div class="nwsc">${ed ? [-10, -5].map((n) => `<button class="b s" data-a="nw" data-op="hp" data-d="${n}" aria-label="Lose ${-n} HP">−${-n}</button>`).join("") : ""}<span class="nwv">${c.hp[0]}/${c.hp[1]}</span>${ed ? [5, 10].map((n) => `<button class="b s" data-a="nw" data-op="hp" data-d="${n}" aria-label="Gain ${n} HP">+${n}</button>`).join("") : ""}</div>${bar(c.hp[0], c.hp[1], "hp")}</div><div class="row nwtabs">${[["main", "STATS"], ["gear", "WEAPON & ARMOR"]].map(([k, t]) => `<button class="b${(TAB === "gear") === (k === "gear") ? " on" : ""}" data-a="tab" data-k="${k}" aria-pressed="${(TAB === "gear") === (k === "gear")}">${t}</button>`).join("")}</div>${TAB === "gear" ? dtGear(c) : `<div class="nwhead">STATS</div>${st}`}</div>`;
       const el = $("#v");
       el._h = null; setH(el, html); el.classList.remove("hid"); a11y(el);
       document.body.classList.add("full");
@@ -359,8 +403,10 @@ ${stats(c)}`
       case "st": return e((w) => (w.st[d.k] = cl(base({ nw: w }, d.k) + +d.d, MIN, MAX)));
       case "roll": return doRoll(c, d.k);
       case "hp": return lostUser ? lostAdjustVital(c.id, "hp", +d.d) : e((w, n) => (n.hp[0] = cl(n.hp[0] + +d.d, 0, n.hp[1])));
-      case "hit": { const x = c.nw.weapons[+d.i]; return doRoll(c, x.stat || "CARNE", "Acerto · " + (x.n || "Arma")); }
-      case "dmg": { const x = c.nw.weapons[+d.i], r = R(x.f); return show(c.name, "Dano · " + (x.n || "Arma"), r, mDmg(c) ? [["equip.", mDmg(c)]] : []); }
+      case "hit": {
+        if (dtOn()) { const w = c.nw.dtw; return doRoll(c, w.stat || "STRENGTH", "Hit · " + (w.n || "Weapon")); }
+        const x = c.nw.weapons[+d.i]; return doRoll(c, x.stat || "CARNE", "Acerto · " + (x.n || "Arma")); }
+      case "dmg": { const x = dtOn() ? c.nw.dtw : c.nw.weapons[+d.i], r = R(x.f); return show(c.name, (dtOn() ? "Damage · " : "Dano · ") + (x.n || (dtOn() ? "Weapon" : "Arma")), r, mDmg(c) ? [["equip.", mDmg(c)]] : []); }
       case "skill": {
         const s = c.nw.skills[+d.i], cost = Math.max(0, Math.floor(num(s.cost)));
         if (c.san[0] < cost) return alert(`Stamina insuficiente (${c.san[0]}/${cost}).`);
@@ -453,8 +499,8 @@ ${stats(c)}`
       if (!p || !on() || !admin) return;
       let v = t.type === "checkbox" ? t.checked : t.type === "number" ? num(t.value) : t.value;
       if (p === "nw.pool") v = cl(Math.round(v), 0, 99);
-      mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); if (p.startsWith("nw.resources.")) init(n); });
+      mut((n) => { init(n); if (p === "name") n.name = String(v).trim() || n.name; else setPath(n, p, v); if (p.startsWith("nw.resources.") || p.startsWith("nw.dt")) init(n); });
     });
   }
-  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, summary: resourceSummary, STATS: K, MIN, MAX, BASE_STAT };
+  return { mode: () => Mode.id, on, mods, hp, sta, slots, ini, view, boot, bar, summary: resourceSummary, dtBonus, STATS: K, MIN, MAX, BASE_STAT };
 })();

@@ -31,7 +31,9 @@
       ? '#v [data-a="nw"][data-op="roll"]'
       : '#v [data-a="rs"]';
     var groups = [{ title: "QUICK STATS", tab: "main", selector: statsSelector }];
-    if (isDelta()) return groups;
+    if (isDelta()) return groups.concat([
+      { title: "QUICK WEAPON", tab: "gear", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' }
+    ]);
     if (isNightway()) return groups.concat([
       { title: "QUICK ABILITY", tab: "cmb", selector: '#v [data-a="nw"][data-op="skill"]' },
       { title: "QUICK WEAPON", tab: "cmb", selector: '#v [data-a="nw"][data-op="hit"],#v [data-a="nw"][data-op="dmg"]' },

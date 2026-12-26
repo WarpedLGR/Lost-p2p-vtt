@@ -113,7 +113,7 @@
     body.dt .qa-universal-dice{border-bottom:2px solid var(--faint)}
     body.dt .qa-universal-dice>label{color:var(--yl)}
     body.dt .qa-dice-row input{background:#000;color:#fff;border:2px solid var(--line);font:20px VT323,monospace;min-height:40px}
-    body.dt .dt-sheet-top{display:grid;grid-template-columns:minmax(96px,128px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:12px}
+    body.dt .dt-sheet-top{display:grid;grid-template-columns:minmax(128px,200px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:12px}
     body.dt .dt-sheet-top .dt-im{width:100%;height:auto;aspect-ratio:1;margin:0;min-width:0}
     body.dt .dt-sheet-hp{min-width:0;--dt-hp-color:#fff}
     body.dt .dt-sheet-hp .nwhead{margin-top:0}
@@ -123,8 +123,8 @@
     #T>.w>.tb{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:nowrap}
     #T>.w>.tb>span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;word-break:normal}
     #T>.w>.tb>button{position:static!important;inset:auto!important;flex:0 0 38px;width:38px;min-width:38px;height:36px;margin:0!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
-    @media(max-width:700px){body.dt .dt-sheet-top{grid-template-columns:minmax(80px,96px) minmax(0,1fr);gap:10px}}
-    @media(max-width:360px){body.dt .dt-sheet-top{grid-template-columns:80px minmax(0,1fr);gap:8px}}
+    @media(max-width:700px){body.dt .dt-sheet-top{grid-template-columns:minmax(112px,144px) minmax(0,1fr);gap:10px}}
+    @media(max-width:360px){body.dt .dt-sheet-top{grid-template-columns:112px minmax(0,1fr);gap:8px}}
   `;
   document.head.append(style);
 

@@ -41,7 +41,7 @@ const DT = (() => {
     el.innerHTML = `<div class="tb"><span>▣ TEAM ITEMS</span><span>${S.inv.length}</span></div><div class="pd">
       ${S.inv.map((t, i) => `<div class="row sp"><span>■ ${esc2(t)}</span>${ad ? `<button type="button" class="b s" data-dt="rm" data-i="${i}" aria-label="Remove ${esc2(t)}">✕</button>` : ""}</div>`).join("") || '<div class="mt">Empty.</div>'}
       ${ad ? `<div class="row"><input id="dt-add" aria-label="New item" placeholder="Item"><button type="button" class="b am" data-dt="add">ADD</button></div>` : ""}</div>
-      ${ad ? `<div class="tb"><span>TEAM POINTS</span><span>${v}%</span></div><div class="pd"><div class="row">${[-10, -5, 5, 10].map((n) => `<button type="button" class="b s" data-dt="tp" data-d="${n}">${n > 0 ? "+" : "−"}${Math.abs(n)}</button>`).join("")}</div><div class="mt">+5% every player turn</div></div>` : ""}`;
+      ${ad ? `<div class="tb"><span>TEAM POINTS</span><span>${v}%</span></div><div class="pd"><div class="row">${[-10, -5, 5, 10].map((n) => `<button type="button" class="b s" data-dt="tp" data-d="${n}">${n > 0 ? "+" : "−"}${Math.abs(n)}</button>`).join("")}</div><div class="mt">+5% every player turn, plus armor bonuses</div></div>` : ""}`;
   }
   return {
     get: () => S,
@@ -50,7 +50,8 @@ const DT = (() => {
       if (!active()) return;
       const o = typeof BT !== "undefined" && BT.order ? BT.order[BT.i] : null;
       if (o && !o.id) return;
-      S.tp = clamp(S.tp + 5); save();
+      const raw = o && C.find((x) => A(x).id === o.id);
+      S.tp = clamp(S.tp + 5 + (raw ? NW.dtBonus(A(raw), "TP") : 0)); save();
     },
     render,
   };

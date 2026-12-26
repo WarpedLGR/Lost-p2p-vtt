@@ -285,7 +285,7 @@ const wpn = () => ({
     c.fx ??= {};
     const m = (c.mod = mods(c)),
       ov = (k, d) => (c.ov?.[k] > "" ? num(c.ov[k]) : d),
-      baseH = Math.max(0, ov("hp", NWon() ? NW.hp(c, m) : stv(c, "CON") * 5 + m.hpmax)),
+      baseH = Math.max(0, ov("hp", NWon() ? NW.hp(c, m) : stv(c, "CON") * 5 + m.hpmax) + (c.ov?.hp > "" ? m.hpArmor || 0 : 0)), // armor stacks on an HP override
       S = Math.max(0, ov("san", NWon() ? NW.sta(c, m) : stv(c, "SAN") * 3 + m.sanmax)),
       hmRaw = Number(m.hpMultiplier),
       hm = c.ov?.hp > "" ? 1 : Number.isFinite(hmRaw) && hmRaw > 0 ? Math.min(hmRaw, 100) : 1,
@@ -513,7 +513,7 @@ function show(who, title, r, ex = []) {
   }
   const e = ex.reduce((a, x) => a + x[1], 0),
     t = r.t + e,
-    n = r.k ? t : r.z == 20 && r.d.length == 1 ? r.d[0] : 0,
+    n = r.k ? t - (r.nb || 0) : r.z == 20 && r.d.length == 1 ? r.d[0] : 0,
     k = n == 20 ? "cr" : n == 1 ? "fl" : "",
     p = [
       `<b>${r.s}</b> dice`,
