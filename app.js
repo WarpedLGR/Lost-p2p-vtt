@@ -2919,7 +2919,9 @@ document.addEventListener("click", (e) => {
     heartbeatMs: 4000,
     deadAfterMs: 14000,
     hardDeadMs: 90000, // silent this long = dead, even if WebRTC still says it is fine
-    chunkSize: 14000,
+    // UTF-16 units per piece. PeerJS's JSON channel rejects messages of 16300 bytes or more, and one unit
+    // can take up to 3 bytes once re-encoded (accents, symbols, escaped quotes).
+    chunkSize: 5000,
     debug: false
   }, global.LOST_NET_CONFIG || {});
 
