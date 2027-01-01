@@ -91,6 +91,8 @@ const Mode = (() => {
       l.rel = "stylesheet"; l.href = x.href; l.onload = ok; l.onerror = () => { done.delete(x.href); bad(new Error("css " + x.href)); };
       const anchor = document.querySelector(`link[href="${x.at}"]`);
       anchor ? anchor.before(l) : document.head.append(l);
+      // The web font is cosmetic (it has a fallback): a blocked or slow Google Fonts must not abort the join.
+      if (x.href === FONT_CINZEL) ok();
     }));
     const js = n.js.reduce((p, src) => p.then(() => new Promise((ok, bad) => {
       done.add(src);
